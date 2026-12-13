@@ -613,10 +613,16 @@ The v1 look (warm cream, a classic serif, marigold accent) was polished,
 but it sat close to a very common template. Version 2 takes its identity
 from the restaurant's own context, Lagos **adire** indigo resist-dyed
 cloth:
-- **Palette:** adire indigo `#1B2559`, palm-oil orange `#C2410C` for
-  actions, plantain gold `#F2B33D` for ratings and highlights, zobo
-  hibiscus `#8E1F45` for anything that needs care, undyed cotton
-  `#EEF0F4` as the page.
+- **Palette:** taken from real adire cloth rather than a dark "brand
+  navy". Dyed indigo `#1D3C8F` (a true blue, the way fresh cloth looks),
+  pale sky-blue resist marks `#D6E2FA` for the pattern, bright kola
+  orange `#F2811D` for actions (with indigo text on it, not white, so it
+  can stay bright and still pass contrast), saffron gold `#FFC23D` for
+  ratings and highlights, hibiscus `#B0234F` for anything that needs
+  care, and undyed cotton `#F2F5FB` as the page. Orange text uses a
+  deeper `#A54B00` so small labels stay readable.
+- The first v2 palette (navy `#1B2559`, burnt orange `#C2410C`) came out
+  too dark and rusty, so it was redone after feedback.
 - **Type:** one family, Bricolage Grotesque, using its width axis:
   condensed and heavy for headlines, normal width for reading, tabular
   figures for prices and timers.

@@ -626,7 +626,7 @@ def table_qr(table_number: int, request: Request):
     qr = qrcode.QRCode(box_size=10, border=2)
     qr.add_data(url)
     qr.make(fit=True)
-    img = qr.make_image(fill_color="#1B2559", back_color="#FFFFFF")
+    img = qr.make_image(fill_color="#132A6B", back_color="#FFFFFF")
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -651,15 +651,15 @@ def qr_sheet(request: Request, count: int = Query(12, ge=1, le=60)):
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
 <style>
-  :root {{ --indigo:#1B2559; --cotton:#EEF0F4; --palm:#E2591B; --ink:#141A3A; }}
+  :root {{ --indigo:#1D3C8F; --cotton:#F2F5FB; --palm:#F2811D; --ink:#0F1B45; }}
   * {{ box-sizing:border-box; }}
   body {{ margin:0; font-family:"Bricolage Grotesque",system-ui,sans-serif; background:var(--cotton); color:var(--ink); }}
   header {{ background:var(--indigo) url("/static/images/adire.svg"); background-size:120px; color:#fff; padding:40px 36px; }}
   header h1 {{ margin:0; font-size:44px; font-weight:800; font-stretch:80%; letter-spacing:-0.02em; }}
   header p {{ margin:8px 0 0; max-width:60ch; opacity:.85; }}
   .actions {{ margin-top:18px; display:flex; gap:10px; flex-wrap:wrap; }}
-  .actions a, .actions button {{ font:inherit; font-weight:600; border:0; border-radius:999px; padding:10px 18px; background:var(--palm); color:#fff; text-decoration:none; cursor:pointer; }}
-  .actions a {{ background:rgba(255,255,255,.14); }}
+  .actions a, .actions button {{ font:inherit; font-weight:600; border:0; border-radius:999px; padding:10px 18px; background:var(--palm); color:var(--ink); text-decoration:none; cursor:pointer; }}
+  .actions a {{ background:rgba(255,255,255,.14); color:#fff; }}
   .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:20px; padding:32px 36px 60px; max-width:1200px; margin:0 auto; }}
   .qr-card {{ margin:0; background:#fff; border-radius:18px; overflow:hidden; text-align:center; break-inside:avoid; border:1px solid rgba(27,37,89,.12); }}
   .qr-band {{ height:18px; background:var(--indigo) url("/static/images/adire.svg"); background-size:60px; }}
