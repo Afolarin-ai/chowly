@@ -4,3 +4,8 @@ __pycache__/
 .env
 .venv/
 venv/
+
+# QA output and local installs
+qa/out/
+qa/node_modules/
+qa/package-lock.json
