@@ -613,16 +613,17 @@ The v1 look (warm cream, a classic serif, marigold accent) was polished,
 but it sat close to a very common template. Version 2 takes its identity
 from the restaurant's own context, Lagos **adire** indigo resist-dyed
 cloth:
-- **Palette:** taken from real adire cloth rather than a dark "brand
-  navy". Dyed indigo `#1D3C8F` (a true blue, the way fresh cloth looks),
-  pale sky-blue resist marks `#D6E2FA` for the pattern, bright kola
-  orange `#F2811D` for actions (with indigo text on it, not white, so it
-  can stay bright and still pass contrast), saffron gold `#FFC23D` for
-  ratings and highlights, hibiscus `#B0234F` for anything that needs
-  care, and undyed cotton `#F2F5FB` as the page. Orange text uses a
-  deeper `#A54B00` so small labels stay readable.
-- The first v2 palette (navy `#1B2559`, burnt orange `#C2410C`) came out
-  too dark and rusty, so it was redone after feedback.
+- **Palette:** the six brand colours of the 2026 redesign, all in
+  `app/static/css/tokens.css`: Adire Indigo `#1D3264`, Natural Ivory
+  `#F6F1E7` (the page), Clay Orange `#D8784F` (actions, with charcoal
+  text on it), Warm Ochre `#D8B66A` (highlights and ratings), Heritage
+  Green `#718675` and Charcoal `#292B30` (text). Four darker shades keep
+  small text readable: clay `#A9512D`, green `#566B5A`, ochre `#7A5C17`
+  and brick `#9C3B2E` for anything that needs care. Components use role
+  tokens (`--color-action`, `--color-danger`, ...), never raw colours.
+  Dark mode is "Indigo Night": ivory text on deep indigo.
+- Earlier palettes (a dark navy, then a bright blue with kola orange)
+  were replaced; see the git history.
 - **Type:** one family, Bricolage Grotesque, using its width axis:
   condensed and heavy for headlines, normal width for reading, tabular
   figures for prices and timers.

@@ -239,7 +239,8 @@ function photoHtml(item, cls) {
   return `<div class="${cls} dish-photo--blank" aria-hidden="true">${esc(item.item_name.trim()[0] || "?")}</div>`;
 }
 
-const AVATAR_COLORS = ["#1D3C8F", "#A54B00", "#1A7F4E", "#B0234F", "#2E4FB0", "#7A5300"];
+// Brand indigo plus the derived ink shades: white initials pass AA on each (5.4:1 or more).
+const AVATAR_COLORS = ["#1D3264", "#A9512D", "#566B5A", "#9C3B2E", "#2B4A8C", "#7A5C17"];
 function avatar(person, size = "") {
   if (!person) return "";
   const name = `${person.first_name} ${person.last_name}`;
@@ -264,7 +265,7 @@ function syncThemeButton() {
   const dark = document.documentElement.dataset.theme === "dark";
   const btn = document.getElementById("theme-toggle");
   btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-  document.querySelector('meta[name="theme-color"]').content = dark ? "#12286B" : "#1D3C8F";
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#0F1830" : "#1D3264";
 }
 
 document.getElementById("theme-toggle").addEventListener("click", () => {

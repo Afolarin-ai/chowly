@@ -1,85 +1,50 @@
 /* =====================================================================
-   Chowly — design tokens
-   Adire: cloth dyed a deep, true indigo, with pale sky-blue "resist"
-   marks where the dye was blocked. Kola orange is the action colour
-   (bright, with indigo text on it), saffron gold is for ratings, and
-   hibiscus is for anything that needs care.
+   Chowly — component aliases
+   The colours themselves live in tokens.css (shared with the landing
+   page). These older names are kept as aliases so the rest of this file
+   didn't need rewriting; new CSS should use the --color-* role tokens.
+   Dark mode needs no block here: the role tokens switch, and these
+   aliases follow them.
    ===================================================================== */
 :root {
-  --indigo: #1D3C8F;            /* dyed indigo */
-  --indigo-deep: #132A6B;       /* where the dye pooled */
-  --indigo-soft: #2E4FB0;       /* a lighter dip */
-  --resist: #D6E2FA;            /* the pale resist marks */
-  --cotton: #F2F5FB;            /* page: undyed cotton, cool */
-  --paper: #FFFFFF;
-  --paper-sunk: #F4F7FD;
-  --ink: #0F1B45;
-  --ink-soft: #45517A;
-  --ink-faint: #65709A;
-  --line: rgba(15, 27, 69, 0.12);
-  --line-strong: rgba(15, 27, 69, 0.22);
+  --indigo: var(--color-brand);
+  --indigo-deep: var(--color-brand-deep);
+  --indigo-soft: var(--color-brand-hover);
+  --resist: var(--color-on-brand-muted);
+  --cotton: var(--color-bg);
+  --paper: var(--color-surface);
+  --paper-sunk: var(--color-surface-sunk);
+  --ink: var(--color-text);
+  --ink-soft: var(--color-text-muted);
+  --ink-faint: var(--color-text-faint);
+  --line: var(--color-border);
+  --line-strong: var(--color-border-strong);
 
-  --palm: #F2811D;              /* kola orange: buttons, with indigo text */
-  --palm-hover: #FF9433;
-  --palm-bright: #FF9A3D;       /* accent on indigo */
-  --palm-ink: #A54B00;          /* orange for text on light surfaces */
-  --palm-wash: #FFEBD6;
-  --on-palm: #0F1B45;
-  --gold: #FFC23D;
-  --gold-ink: #8A5A00;
-  --zobo: #B0234F;
-  --zobo-wash: #FCE6EC;
-  --leaf: #1A7F4E;
-  --leaf-wash: #E0F3E9;
-  --sky-wash: #E3EBFC;
+  --palm: var(--color-action);
+  --palm-hover: var(--color-action-hover);
+  --palm-ink: var(--color-action-text);
+  --palm-wash: var(--color-action-wash);
+  --on-palm: var(--color-on-action);
+  --gold: var(--color-accent);
+  --gold-ink: var(--color-accent-text);
+  --zobo: var(--color-danger);
+  --zobo-wash: var(--color-danger-wash);
+  --leaf: var(--color-success);
+  --leaf-wash: var(--color-success-wash);
+  --sky-wash: var(--color-info-wash);
 
-  --chart-mark: #2E4FB0;
-  --chart-accent: #DB6A0C;
-  --chart-grid: rgba(15, 27, 69, 0.08);
+  --chart-mark: var(--color-chart-1);
+  --chart-accent: var(--color-chart-2);
+  --chart-grid: var(--color-chart-grid);
 
   --font: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --r-s: 8px;
   --r-m: 14px;
   --r-l: 22px;
-  --shadow-card: 0 1px 0 rgba(15, 27, 69, 0.06), 0 8px 24px -12px rgba(19, 42, 107, 0.28);
-  --shadow-float: 0 18px 50px -18px rgba(8, 17, 58, 0.55);
-  --focus: 0 0 0 3px var(--paper), 0 0 0 5px var(--palm);
+  --focus: 0 0 0 3px var(--color-surface), 0 0 0 5px var(--color-focus);
   --topbar-h: 68px;
   --pattern: url("/static/images/adire.svg");
-}
-
-[data-theme="dark"] {
-  --indigo: #12286B;
-  --indigo-deep: #0A1A4D;
-  --indigo-soft: #2747A6;
-  --cotton: #081130;
-  --paper: #121F52;
-  --paper-sunk: #0D1844;
-  --ink: #EAF0FD;
-  --ink-soft: #AAB6DA;
-  --ink-faint: #8592BF;
-  --line: rgba(234, 240, 253, 0.1);
-  --line-strong: rgba(234, 240, 253, 0.2);
-
-  --palm: #FF9238;
-  --palm-hover: #FFA552;
-  --palm-bright: #FFA552;
-  --palm-ink: #FFB067;
-  --palm-wash: rgba(255, 146, 56, 0.16);
-  --on-palm: #0F1B45;
-  --gold-ink: #FFC23D;
-  --zobo: #FF7FA0;
-  --zobo-wash: rgba(255, 127, 160, 0.14);
-  --leaf: #5CD496;
-  --leaf-wash: rgba(92, 212, 150, 0.14);
-  --sky-wash: rgba(110, 140, 240, 0.16);
-
-  --chart-mark: #6E8CF0;
-  --chart-accent: #EC7A22;
-  --chart-grid: rgba(234, 240, 253, 0.08);
-  --shadow-card: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 28px -14px rgba(0, 0, 0, 0.7);
-  --focus: 0 0 0 3px var(--paper), 0 0 0 5px var(--palm);
 }
 
 /* =====================================================================
@@ -201,7 +166,7 @@ img { max-width: 100%; display: block; }
 .role-btn:hover { color: var(--ink); }
 .role-btn[aria-selected="true"] {
   background: var(--indigo);
-  color: #fff;
+  color: var(--color-on-brand);
 }
 [data-theme="dark"] .role-btn[aria-selected="true"] { background: var(--indigo-soft); }
 
@@ -265,10 +230,10 @@ img { max-width: 100%; display: block; }
 .btn-primary { background: var(--palm); color: var(--on-palm); }
 .btn-primary:hover { background: var(--palm-hover); }
 
-.btn-ink { background: var(--indigo); color: #fff; }
+.btn-ink { background: var(--indigo); color: var(--color-on-brand); }
 .btn-ink:hover { background: var(--indigo-soft); }
 [data-theme="dark"] .btn-ink { background: var(--indigo-soft); }
-[data-theme="dark"] .btn-ink:hover { background: #3157C2; }
+[data-theme="dark"] .btn-ink:hover { background: var(--indigo-500); }
 
 .btn-quiet { background: transparent; border-color: var(--line-strong); color: var(--ink); }
 .btn-quiet:hover { background: var(--paper-sunk); }
@@ -294,7 +259,7 @@ img { max-width: 100%; display: block; }
 .textarea { min-height: 84px; resize: vertical; line-height: 1.4; }
 .input::placeholder, .textarea::placeholder { color: var(--ink-faint); }
 .input:focus-visible, .select:focus-visible, .textarea:focus-visible {
-  border-color: var(--palm-bright);
+  border-color: var(--color-action);
   border-radius: var(--r-s);
 }
 
@@ -361,8 +326,8 @@ img { max-width: 100%; display: block; }
 .tag svg { width: 13px; height: 13px; }
 .tag--spicy { background: var(--palm-wash); color: var(--palm-ink); border-color: transparent; }
 .tag--vegetarian { background: var(--leaf-wash); color: var(--leaf); border-color: transparent; }
-.tag--signature { background: var(--sky-wash); color: var(--chart-mark); border-color: transparent; }
-.tag--popular { background: var(--gold); color: #3A2600; border-color: transparent; }
+.tag--signature { background: var(--color-info-wash); color: var(--color-info); border-color: transparent; }
+.tag--popular { background: var(--color-accent); color: var(--color-on-accent); border-color: transparent; }
 
 .section-head {
   display: flex;
@@ -409,7 +374,7 @@ img { max-width: 100%; display: block; }
   background-color: var(--indigo);
   background-image: var(--pattern);
   background-size: 132px;
-  color: #fff;
+  color: var(--color-on-brand);
   overflow: hidden;
 }
 .hero::after {
@@ -417,11 +382,11 @@ img { max-width: 100%; display: block; }
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, var(--indigo-deep) 0%, rgba(19, 42, 107, 0.86) 42%, rgba(29, 60, 143, 0.12) 100%);
+  background: linear-gradient(90deg, var(--indigo-deep) 0%, rgba(20, 36, 74, 0.86) 42%, rgba(29, 50, 100, 0.12) 100%);
   pointer-events: none;
 }
 [data-theme="dark"] .hero::after {
-  background: linear-gradient(90deg, var(--indigo-deep) 0%, rgba(10, 26, 77, 0.88) 42%, rgba(18, 40, 107, 0.25) 100%);
+  background: linear-gradient(90deg, var(--indigo-deep) 0%, rgba(10, 20, 48, 0.88) 42%, rgba(10, 20, 48, 0.25) 100%);
 }
 
 .hero-inner {
@@ -464,15 +429,15 @@ img { max-width: 100%; display: block; }
 .hero-form .field-label { color: var(--resist); }
 .hero-form .input {
   background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(221, 227, 245, 0.35);
-  color: #fff;
+  border-color: rgba(211, 216, 228, 0.35);
+  color: var(--color-on-brand);
   font-size: 17px;
 }
-.hero-form .input::placeholder { color: rgba(221, 227, 245, 0.6); }
+.hero-form .input::placeholder { color: rgba(211, 216, 228, 0.75); }
 
 .service {
-  background: rgba(10, 26, 77, 0.62);
-  border: 1px solid rgba(214, 226, 250, 0.22);
+  background: rgba(10, 20, 48, 0.62);
+  border: 1px solid rgba(211, 216, 228, 0.22);
   border-radius: var(--r-l);
   padding: 20px;
   backdrop-filter: blur(6px);
@@ -498,9 +463,9 @@ img { max-width: 100%; display: block; }
   min-height: 52px;
   padding: 10px 14px;
   border-radius: var(--r-m);
-  border: 1px solid rgba(221, 227, 245, 0.22);
+  border: 1px solid rgba(211, 216, 228, 0.22);
   background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  color: var(--color-on-brand);
   font-weight: 600;
   text-align: left;
   line-height: 1.2;
@@ -508,7 +473,7 @@ img { max-width: 100%; display: block; }
 .service-btn:hover { background: rgba(255, 255, 255, 0.12); }
 .service-btn svg { width: 20px; height: 20px; flex: none; color: var(--gold); }
 .service-btn small { display: block; font-weight: 500; font-size: 12.5px; color: var(--resist); }
-.service-btn.is-pending { border-color: var(--gold); background: rgba(242, 179, 61, 0.14); }
+.service-btn.is-pending { border-color: var(--color-accent); background: rgba(216, 182, 106, 0.16); }
 
 /* =====================================================================
    Guest — layout: menu + order panel
@@ -615,7 +580,7 @@ img { max-width: 100%; display: block; }
   background-color: var(--indigo);
   background-image: var(--pattern);
   background-size: 90px;
-  color: #fff;
+  color: var(--color-on-brand);
   font-size: 54px;
   font-weight: 800;
   font-stretch: 75%;
@@ -864,25 +829,24 @@ img { max-width: 100%; display: block; }
   background-color: var(--accent);
   background-image: linear-gradient(var(--accent) 0 78px, transparent 78px), var(--pattern);
   background-size: auto, 72px;
-  color: #fff;
+  color: #FFFFFF;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 16px 0;
   gap: 2px;
 }
-.ticket-stub small { font-size: 12px; font-weight: 600; color: var(--resist); }
+.ticket-stub small { font-size: 12px; font-weight: 600; color: inherit; }
 .ticket-stub strong { font-size: 34px; font-weight: 800; font-stretch: 75%; line-height: 1; font-variant-numeric: tabular-nums; }
 
 .ticket--placed { --accent: var(--palm); }
 .ticket--assigned { --accent: var(--indigo-soft); }
-.ticket--served { --accent: var(--leaf); }
-.ticket--paid { --accent: #5A6A9C; }
-.ticket--cancelled { --accent: #8A93B3; }
-[data-theme="dark"] .ticket--served { --accent: #1A7F4E; }
-/* bright orange stub carries indigo text, like the buttons */
+.ticket--served { --accent: var(--color-success-fill); }
+.ticket--paid { --accent: var(--color-neutral-fill); }
+.ticket--cancelled { --accent: var(--color-neutral-fill); }
+/* the clay stub carries charcoal text, like the buttons */
 .ticket--placed .ticket-stub { color: var(--on-palm); }
-.ticket--placed .ticket-stub small { color: var(--on-palm); opacity: .8; }
+.ticket--placed .ticket-stub small { color: var(--on-palm); }
 
 .ticket-main { padding: 16px 18px 18px; min-width: 0; display: grid; gap: 14px; }
 
@@ -907,7 +871,7 @@ img { max-width: 100%; display: block; }
   white-space: nowrap;
 }
 .status-pill--placed { background: var(--palm-wash); color: var(--palm-ink); border-color: transparent; }
-.status-pill--assigned { background: var(--sky-wash); color: var(--chart-mark); border-color: transparent; }
+.status-pill--assigned { background: var(--color-info-wash); color: var(--color-info); border-color: transparent; }
 .status-pill--served { background: var(--leaf-wash); color: var(--leaf); border-color: transparent; }
 .status-pill--late { background: var(--zobo-wash); color: var(--zobo); border-color: transparent; }
 
@@ -1073,7 +1037,7 @@ img { max-width: 100%; display: block; }
   place-items: center;
   font-size: 13px;
   font-weight: 750;
-  color: #fff;
+  color: #FFFFFF;
   flex: none;
 }
 .avatar--sm { width: 24px; height: 24px; font-size: 10.5px; }
@@ -1149,7 +1113,7 @@ img { max-width: 100%; display: block; }
   top: 10px;
   height: 8px;
   border-radius: 8px;
-  background: linear-gradient(180deg, #A7AEC8, #6F7796);
+  background: linear-gradient(180deg, #B4B0A8, #7D7A74);
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.2);
 }
 .rail .ticket-list {
@@ -1179,7 +1143,7 @@ img { max-width: 100%; display: block; }
   height: 30px;
   margin-left: -11px;
   border-radius: 5px;
-  background: linear-gradient(180deg, #C9CEDF, #8C93AE);
+  background: linear-gradient(180deg, #D2CEC5, #96928A);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
@@ -1440,7 +1404,7 @@ img { max-width: 100%; display: block; }
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(8, 11, 30, 0.6);
+  background: var(--color-scrim);
   display: grid;
   place-items: center;
   padding: 20px;
@@ -1505,7 +1469,7 @@ img { max-width: 100%; display: block; }
   transition: opacity .2s ease, transform .2s ease;
 }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
-.toast.is-error { background: var(--zobo); color: #fff; }
+.toast.is-error { background: var(--color-danger-fill); color: var(--color-on-danger-fill); }
 
 /* =====================================================================
    Print (kitchen ticket / receipt)
@@ -1551,7 +1515,7 @@ img { max-width: 100%; display: block; }
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: rgba(8, 11, 30, 0.5);
+    background: var(--color-scrim);
   }
 
   .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 28px; }
