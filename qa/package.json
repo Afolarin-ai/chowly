@@ -1,0 +1,13 @@
+{
+  "name": "chowly-qa",
+  "private": true,
+  "description": "Screenshots, audits and the end-to-end flow for Chowly",
+  "scripts": {
+    "screens": "node screens.js",
+    "audit": "node audit.js --compare baseline/audit.json",
+    "flow": "node flow.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
