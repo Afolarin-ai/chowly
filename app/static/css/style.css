@@ -169,6 +169,8 @@ img { max-width: 100%; display: block; }
   color: var(--color-on-brand);
 }
 [data-theme="dark"] .role-btn[aria-selected="true"] { background: var(--indigo-soft); }
+.role-lock { display: none; width: 13px; height: 13px; margin-left: 5px; vertical-align: -1px; }
+.role-btn.is-locked .role-lock { display: inline-block; }
 
 .role-badge {
   position: absolute;
@@ -1566,3 +1568,27 @@ img { max-width: 100%; display: block; }
 @media (forced-colors: active) {
   .hbar-fill, .chart .bar { forced-color-adjust: none; }
 }
+
+/* ---------- Staff sign-in ---------- */
+.signin {
+  max-width: 420px;
+  margin: 48px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.signin .page-title { margin: 0; }
+.signin .page-lede { margin: 0; }
+.signin-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--paper-sunk);
+  color: var(--ink);
+}
+.signin-icon svg { width: 24px; height: 24px; }
+.signin-form { display: flex; flex-direction: column; gap: 12px; }
+.signin-error { margin: 0; min-height: 1.4em; color: var(--zobo); font-size: 14px; font-weight: 600; }
+.signin-error:empty { min-height: 0; }

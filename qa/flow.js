@@ -1,4 +1,6 @@
-// End-to-end order flow across Guest, Floor and Manager.
+// End-to-end order flow across Guest, Floor and Manager. The guest uses
+// its own browser context and never signs in; staff sign in through the
+// form on the Floor view.
 //
 //   node qa/flow.js [--shots qa/out/flow]
 //
@@ -6,7 +8,7 @@
 // a fresh demo server (qa/serve-demo.sh): it expects the seeded menu and staff.
 const fs = require('fs');
 const { chromium } = require('playwright');
-const { appUrl, arg, watchErrors } = require('./lib');
+const { appUrl, arg, STAFF_PASSWORD, watchErrors } = require('./lib');
 
 const shots = arg('shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -15,9 +17,9 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const guest = await ctx.newPage();
-  const floor = await ctx.newPage();
+  const viewport = { viewport: { width: 1440, height: 900 } };
+  const guest = await (await browser.newContext(viewport)).newPage();
+  const floor = await (await browser.newContext(viewport)).newPage();
   watchErrors(guest, 'guest', errors);
   watchErrors(floor, 'floor', errors);
   for (const p of [guest, floor]) p.on('dialog', (d) => d.accept());
@@ -51,8 +53,26 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   await guest.waitForSelector('.service-btn.is-pending');
   step('water requested');
 
-  // ---- floor runs it ----
+  // ---- staff views are locked for the guest ----
+  check(await guest.isVisible('.role-btn[data-role=floor].is-locked .role-lock'), 'Floor tab not shown as locked to a guest');
+  await guest.click('.role-btn[data-role=floor]');
+  await guest.waitForSelector('#signin-form');
+  const guestApi = await guest.evaluate(async () => (await fetch('/api/orders')).status);
+  check(guestApi === 401, 'guest could list all orders: ' + guestApi);
+  await guest.click('[data-action=go-guest]');
+  await guest.waitForSelector('#my-orders .ticket');
+  step('guest sees Floor locked and gets 401 from the staff API');
+
+  // ---- floor signs in and runs it ----
   await floor.goto(appUrl('#floor'));
+  await floor.fill('#staff-password', 'not-the-password');
+  await floor.click('#signin-submit');
+  await floor.waitForSelector('#signin-error:not(:empty)');
+  step('wrong password refused: ' + (await floor.textContent('#signin-error')).trim());
+  await floor.fill('#staff-password', STAFF_PASSWORD);
+  await floor.click('#signin-submit');
+  await floor.waitForSelector('[data-action=whoami]');
+  step('staff signed in');
   await floor.click('[data-action=whoami][data-id="2"]');
   await floor.waitForSelector('.alert:has-text("Table 9")');
   await floor.click('.alert:has-text("Table 9") [data-action=ack]');
@@ -131,7 +151,24 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   await guest.waitForSelector(`.dish-name:has-text("${dish}")`, { timeout: 15000 });
   step('guest menu shows the new dish');
 
+  // ---- sign out locks the staff views again ----
+  await floor.click('[data-action=sign-out]');
+  await floor.waitForSelector('#signin-form');
+  const after = await floor.evaluate(async () => (await fetch('/api/analytics')).status);
+  check(after === 401, 'still signed in after sign-out: ' + after);
+  step('signed out; Manager is locked again');
+
   await browser.close();
+  // The browser logs every 401 as a console error. Three are deliberate: the
+  // guest's probe of /api/orders, the wrong password, and the probe after
+  // sign-out. Any other 401 is a real failure.
+  const is401 = (e) => e.includes('status of 401');
+  const expected401 = { guest: 1, floor: 2 };
+  for (const [who, n] of Object.entries(expected401)) {
+    const got = errors.filter((e) => e.startsWith(`${who}:`) && is401(e)).length;
+    if (got !== n) errors.push(`${who}: expected ${n} deliberate 401s, saw ${got}`);
+  }
+  errors.splice(0, errors.length, ...errors.filter((e) => !is401(e)));
   if (errors.length) { console.error('PAGE ERRORS:\n' + errors.join('\n')); process.exit(1); }
   console.log('Flow passed with no page errors');
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

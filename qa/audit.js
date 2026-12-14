@@ -15,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
-const { BASE, WIDTHS, THEMES, VIEWS, appUrl, arg, newThemedContext, watchErrors } = require('./lib');
+const { BASE, WIDTHS, THEMES, VIEWS, appUrl, arg, newThemedContext, signInStaff, watchErrors } = require('./lib');
 
 const MIN_TARGET = 44;
 const MIN_TEXT = 13;
@@ -156,6 +156,7 @@ const total = (results) => ({
   for (const theme of THEMES) {
     for (const width of WIDTHS) {
       const ctx = await newThemedContext(browser, width, theme);
+      await signInStaff(ctx);
       const page = await ctx.newPage();
       watchErrors(page, `${theme} ${width}`, errors);
       for (const view of VIEWS) {

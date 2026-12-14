@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
-const { WIDTHS, THEMES, VIEWS, appUrl, arg, flag, newThemedContext, watchErrors, outDir } = require('./lib');
+const { WIDTHS, THEMES, VIEWS, appUrl, arg, flag, newThemedContext, signInStaff, watchErrors, outDir } = require('./lib');
 
 const out = path.resolve(arg('out', outDir('out', 'screens')));
 const jpeg = flag('jpeg');
@@ -20,6 +20,7 @@ fs.mkdirSync(out, { recursive: true });
   for (const theme of THEMES) {
     for (const width of WIDTHS) {
       const ctx = await newThemedContext(browser, width, theme);
+      await signInStaff(ctx);
       const page = await ctx.newPage();
       watchErrors(page, `${theme} ${width}`, errors);
       for (const view of VIEWS) {

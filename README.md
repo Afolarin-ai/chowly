@@ -40,6 +40,7 @@ chowly/
 ├── app/
 │   ├── __init__.py       # makes `app` a Python package
 │   ├── main.py           # FastAPI app + all API routes
+│   ├── auth.py           # staff sign-in: password check, signed session cookie
 │   ├── models.py         # SQLAlchemy tables
 │   ├── schemas.py        # Pydantic request/response models
 │   ├── seed.py           # loads restaurant, menu, and staff on startup
@@ -55,7 +56,7 @@ chowly/
 │           ├── adire.svg # the generated adire pattern tile
 │           ├── food/     # dish photography, one file per menu item
 │           └── bg/       # v1 background photos (no longer used by the UI)
-├── tests/                # pytest suite for the API (25 tests)
+├── tests/                # pytest suite for the API (75 tests, incl. staff sign-in)
 ├── requirements.txt
 ├── requirements-dev.txt  # pytest + httpx, for running the tests
 ├── pytest.ini
@@ -119,8 +120,9 @@ per order.
 ### Deployment
 Render (web service) reads `render.yaml` and builds directly from the
 GitHub repository; Neon provides a managed Postgres database via a
-`DATABASE_URL` environment variable. Full step-by-step deployment
-instructions are in Section 6 of this document.
+`DATABASE_URL` environment variable. Staff sign in to the Floor and
+Manager views with the `STAFF_PASSWORD` environment variable. Full
+step-by-step deployment instructions are in Section 6 of this document.
 
 ---
 
@@ -416,7 +418,9 @@ Tip: open two browser windows side by side, one on **Guest** and one on
    until the kitchen starts.
 
 **As a waiter (Floor)**
-1. Click **Floor** and choose who you are.
+1. Click **Floor** (it shows a padlock until you sign in), enter the staff
+   password, then choose who you are. **Sign out** locks it again, which
+   matters on a shared tablet.
 2. Table requests appear at the top. Press **On my way** (the guest
    sees your name), then **Done**.
 3. New orders hang on the rail, oldest on the left. Each shows how long
@@ -430,7 +434,8 @@ Tip: open two browser windows side by side, one on **Guest** and one on
    *Sold-out dishes*; they disappear from guests' menus within seconds.
 
 **As a manager**
-1. Click **Manager**. Choose *Today, 7 days* or *30 days*.
+1. Click **Manager** (the same staff password; one sign-in opens both
+   staff views). Choose *Today, 7 days* or *30 days*.
 2. Read the key figures, revenue by day, busiest hours, best sellers,
    ratings and team performance. Hover any bar for exact figures, or open
    *See the numbers* for a table.
@@ -463,6 +468,11 @@ free Render account for hosting. No card is needed for either.
      `render.yaml` automatically and propose a web service called `chowly`.
    - When prompted for the `DATABASE_URL` environment variable, paste the
      Neon connection string from step 2.
+   - When prompted for `STAFF_PASSWORD`, enter the password your staff
+     will use to open the Floor and Manager views. Use a long passphrase
+     (four or five random words), not a short PIN: the sign-in form is on
+     the public internet. `SESSION_SECRET` needs nothing from you; Render
+     generates it.
    - Deploy. Render installs `requirements.txt` and starts the app with
      `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 4. **Visit the URL Render gives you.** The first request creates the
@@ -473,6 +483,17 @@ free Render account for hosting. No card is needed for either.
 5. Update the **Live app** and **Repo** links at the top of this document,
    commit, and push.
 
+**Already deployed before staff sign-in existed?** Render only asks for
+new variables when a Blueprint is first created. Open the service in the
+Render dashboard, go to **Environment**, add `STAFF_PASSWORD` (your
+passphrase) and `SESSION_SECRET` (any long random string, for example the
+output of `python -c "import secrets; print(secrets.token_hex(32))"`),
+and save. Render redeploys with them. Until `STAFF_PASSWORD` is set, the
+staff views stay locked for everyone, and guests can still order.
+
+To change the staff password later, edit `STAFF_PASSWORD` in the same
+place. Everyone who is signed in is signed out.
+
 If Render's free tier spins the service down after inactivity, the
 first request after a while will just be slow (10–30 seconds) while it
 wakes up — that's normal for a free-tier deploy and not a bug in the
@@ -482,12 +503,32 @@ app.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
+```
+
+```bash
 pip install -r requirements.txt -r requirements-dev.txt
+```
+
+```bash
 python -m app.demo          # optional: 3 weeks of realistic orders (SQLite only)
+```
+
+```bash
+export STAFF_PASSWORD="pick-a-local-password"
+```
+
+```bash
 uvicorn app.main:app --reload
 ```
 
-Then open http://localhost:8000. Run the tests with `pytest`.
+Then open http://localhost:8000. The Guest view needs no password. Floor
+and Manager ask for the `STAFF_PASSWORD` you exported. (On Windows
+PowerShell: `$env:STAFF_PASSWORD = "pick-a-local-password"`.) Locally you
+can leave `SESSION_SECRET` unset: the app then makes a random one each
+time it starts, so a restart signs staff out.
+
+Run the tests with `pytest`. They set their own password, so you don't
+need to export one first.
 
 ---
 
@@ -643,10 +684,40 @@ cloth:
   bug where the background refresh wiped half-typed ratings and
   complaints.
 
+### Staff sign-in
+Diners never sign in. Staff share one password, set with the
+`STAFF_PASSWORD` environment variable. Signing in on the Floor or Manager
+view exchanges it for a signed, HttpOnly session cookie that lasts 12
+hours (`app/auth.py`, standard library only). Every staff-only API route
+checks that cookie and answers **401** without it.
+
+| Open to guests (no sign-in) | Staff only |
+|---|---|
+| The page itself, `GET /api/menu`, `GET /api/recommendations` | `POST /api/menu`, `PATCH /api/menu/{id}`, `POST /api/menu/{id}/toggle-availability` |
+| `POST /api/orders`, `GET /api/orders/{id}`, `GET /api/orders?ids=...` (your own orders) | `GET /api/orders` with no `ids` (every order) |
+| `POST /api/orders/{id}/cancel`, `/pay`, `/rating`, `/complaint` | `POST /api/orders/{id}/assign`, `/items/{item}/prepare`, `/serve` |
+| `POST /api/service-requests`, `GET /api/service-requests?table_number=N` | `GET /api/service-requests` for every table, `/acknowledge`, `/resolve` |
+| `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | `POST /api/complaints/{id}/resolve` |
+| | `GET /api/staff`, `/api/stats/today`, `/api/analytics`, `/api/orders/export.csv` |
+| | `GET /qr` (the printable sheet) and `GET /api/qr/{table}` |
+
+`tests/test_auth.py` lists every route on one side or the other, and
+fails if a new route is added without a decision.
+
+Payment stays open to guests, because paying from your phone is part of
+the guest flow. Staff use the same route from Floor.
+
 ### Known limits
-- Still no logins (as the assignment allows). The Manager view and its
-  endpoints are open to anyone with the link. Before real-world use,
-  put staff views behind authentication.
+- One shared staff password, no individual accounts: the app can't tell
+  which staff member signed in (the waiter still picks who they are on
+  Floor). There's no limit on sign-in attempts yet, which is why the
+  password should be a long passphrase.
+- Guest routes take an order id or table number with no proof that it's
+  yours. Order ids are sequential, so someone could look up, pay for or
+  complain about another table's order by guessing its id. Guests are
+  never sent a customer's phone number, so guessing ids doesn't reveal
+  contact details, but names and order contents are still visible. A
+  random per-order token would close that.
 - Payments are pretend.
 - The UI no longer uses the two background photos in `images/bg/`. They
   are kept in the repo in case you want them back.

@@ -6,6 +6,9 @@ import pytest
 # Point the app at a throwaway SQLite file *before* it is imported.
 _db_dir = tempfile.mkdtemp(prefix="chowly-test-")
 os.environ["DATABASE_URL"] = f"sqlite:///{_db_dir}/test.db"
+STAFF_PASSWORD = "test-staff-password"
+os.environ["STAFF_PASSWORD"] = STAFF_PASSWORD
+os.environ.pop("SESSION_SECRET", None)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -14,6 +17,16 @@ from app.main import app  # noqa: E402
 
 @pytest.fixture(scope="session")
 def client():
+    """Signed in as staff, so it can drive the whole order lifecycle."""
+    c = TestClient(app)
+    res = c.post("/api/auth/login", json={"password": STAFF_PASSWORD})
+    assert res.status_code == 200, res.text
+    return c
+
+
+@pytest.fixture
+def guest():
+    """A diner's phone: never signs in, starts with no cookies."""
     return TestClient(app)
 
 

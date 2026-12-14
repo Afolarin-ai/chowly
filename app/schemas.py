@@ -223,6 +223,11 @@ class ComplaintResolve(BaseModel):
     resolution_note: str = Field(min_length=1, max_length=500)
 
 
+# ---------- Staff sign-in ----------
+class StaffLogin(BaseModel):
+    password: str = Field(max_length=200)
+
+
 # ---------- Service requests ----------
 class ServiceRequestCreate(BaseModel):
     table_number: int = Field(gt=0)

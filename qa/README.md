@@ -18,7 +18,9 @@ cd qa && npm install && npx playwright install chromium
 
 ## Run
 
-Start a server on fresh demo data (seeded the same way every time):
+Start a server on fresh demo data (seeded the same way every time). It
+sets `STAFF_PASSWORD=chowly-qa` unless you export your own. The scripts sign
+in with the same variable, so Floor and Manager show their real views:
 
 ```bash
 qa/serve-demo.sh

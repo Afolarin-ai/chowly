@@ -14,6 +14,16 @@ const VIEWS = [
   { name: 'manager', hash: '#manager' },
 ];
 
+// Must match the server's STAFF_PASSWORD (qa/serve-demo.sh defaults to this).
+const STAFF_PASSWORD = process.env.STAFF_PASSWORD || 'chowly-qa';
+
+// Sign a browser context in as staff, so Floor and Manager show their real
+// views instead of the sign-in form. Shares the context's cookie jar.
+async function signInStaff(ctx) {
+  const res = await ctx.request.post(`${BASE}/api/auth/login`, { data: { password: STAFF_PASSWORD } });
+  if (!res.ok()) throw new Error(`staff sign-in failed (${res.status()}): is STAFF_PASSWORD the same as the server's?`);
+}
+
 const appUrl = (hash = '', query = '') => `${BASE}${APP_PATH}${query}${hash}`;
 
 function arg(name, fallback) {
@@ -51,4 +61,4 @@ function watchErrors(page, label, errors) {
 
 const outDir = (...parts) => path.join(__dirname, ...parts);
 
-module.exports = { BASE, APP_PATH, WIDTHS, THEMES, VIEWS, appUrl, arg, flag, newThemedContext, watchErrors, outDir };
+module.exports = { BASE, APP_PATH, STAFF_PASSWORD, WIDTHS, THEMES, VIEWS, appUrl, arg, flag, newThemedContext, signInStaff, watchErrors, outDir };

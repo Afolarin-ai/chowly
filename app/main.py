@@ -7,11 +7,11 @@ from typing import Optional
 import qrcode
 from fastapi import FastAPI, Depends, HTTPException, Request, Body, Query
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse
+from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse, JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from . import models, schemas, insights
+from . import auth, models, schemas, insights
 from .database import get_db
 from .seed import seed
 
@@ -21,6 +21,11 @@ app = FastAPI(title="Chowly")
 seed()
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+# Add to a route's decorator to make it staff-only. Guest routes (menu,
+# placing/cancelling/paying/rating/complaining about your own order, asking
+# for service) stay open: diners never sign in.
+STAFF = [Depends(auth.require_staff)]
 
 PAYMENT_METHOD_LABELS = {
     "card": "Card (pretend)",
@@ -64,11 +69,51 @@ def load_order(db: Session, order_id: int) -> models.Order:
     return orders[0]
 
 
+def for_viewer(request: Request, result):
+    """Order(s) as the caller may see them. Guest routes look orders up by
+    a guessable id, so only signed-in staff get the customer's phone number."""
+    if auth.is_staff(request):
+        return result
+
+    def redact(order):
+        out = schemas.OrderOut.model_validate(order)
+        out.customer.phone_number = None
+        return out
+
+    return [redact(o) for o in result] if isinstance(result, list) else redact(result)
+
+
 def get_or_404(db: Session, model, obj_id: int, label: str):
     obj = db.get(model, obj_id)
     if not obj:
         raise HTTPException(404, f"{label} not found")
     return obj
+
+
+# ---------------------------------------------------------------------------
+# Staff sign-in
+# ---------------------------------------------------------------------------
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    return {"staff": auth.is_staff(request), "configured": auth.is_configured()}
+
+
+@app.post("/api/auth/login")
+def auth_login(payload: schemas.StaffLogin, request: Request):
+    if not auth.is_configured():
+        raise HTTPException(503, "Staff sign-in isn't set up on this server. Set the STAFF_PASSWORD environment variable and restart.")
+    if not auth.check_password(payload.password):
+        raise HTTPException(401, "That password isn't right")
+    response = JSONResponse({"staff": True, "configured": True})
+    auth.set_session_cookie(response, request)
+    return response
+
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    response = JSONResponse({"staff": False, "configured": auth.is_configured()})
+    auth.clear_session_cookie(response)
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -113,7 +158,7 @@ def _clean_tags(tags: list[str]) -> str:
     return ",".join(seen[:6])
 
 
-@app.post("/api/menu", response_model=schemas.MenuItemDetailOut, status_code=201)
+@app.post("/api/menu", response_model=schemas.MenuItemDetailOut, status_code=201, dependencies=STAFF)
 def create_menu_item(payload: schemas.MenuItemCreate, db: Session = Depends(get_db)):
     restaurant = get_restaurant(db)
     menu = db.query(models.Menu).filter(models.Menu.restaurant_id == restaurant.id).first()
@@ -135,7 +180,7 @@ def create_menu_item(payload: schemas.MenuItemCreate, db: Session = Depends(get_
     return menu_item_detail(item, {}, set())
 
 
-@app.patch("/api/menu/{item_id}", response_model=schemas.MenuItemDetailOut)
+@app.patch("/api/menu/{item_id}", response_model=schemas.MenuItemDetailOut, dependencies=STAFF)
 def update_menu_item(item_id: int, payload: schemas.MenuItemUpdate, db: Session = Depends(get_db)):
     item = get_or_404(db, models.MenuItem, item_id, "Menu item")
     data = payload.model_dump(exclude_unset=True)
@@ -159,7 +204,7 @@ def update_menu_item(item_id: int, payload: schemas.MenuItemUpdate, db: Session 
     return menu_item_detail(item, insights.popularity(db), set())
 
 
-@app.post("/api/menu/{item_id}/toggle-availability", response_model=schemas.MenuItemOut)
+@app.post("/api/menu/{item_id}/toggle-availability", response_model=schemas.MenuItemOut, dependencies=STAFF)
 def toggle_availability(item_id: int, db: Session = Depends(get_db)):
     """86 / un-86 a menu item. A staff-facing action — customers only ever
     see the resulting list, they don't call this directly."""
@@ -187,7 +232,7 @@ def recommendations(item_ids: str = "", limit: int = Query(3, ge=1, le=6), db: S
 # ---------------------------------------------------------------------------
 # Staff
 # ---------------------------------------------------------------------------
-@app.get("/api/staff")
+@app.get("/api/staff", dependencies=STAFF)
 def get_staff(db: Session = Depends(get_db)):
     restaurant = get_restaurant(db)
     waiters = db.query(models.Waiter).filter(models.Waiter.restaurant_id == restaurant.id).all()
@@ -203,7 +248,7 @@ def get_staff(db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------------
 # Stats & analytics
 # ---------------------------------------------------------------------------
-@app.get("/api/stats/today")
+@app.get("/api/stats/today", dependencies=STAFF)
 def stats_today(db: Session = Depends(get_db)):
     """A small snapshot for the floor view — revenue, order count, top
     seller and average rating, all scoped to today."""
@@ -248,7 +293,7 @@ def stats_today(db: Session = Depends(get_db)):
     }
 
 
-@app.get("/api/analytics")
+@app.get("/api/analytics", dependencies=STAFF)
 def get_analytics(
     days: int = Query(7, ge=1, le=90),
     tz_offset: int = Query(0, ge=-900, le=900),
@@ -262,7 +307,7 @@ def get_analytics(
     return data
 
 
-@app.get("/api/orders/export.csv")
+@app.get("/api/orders/export.csv", dependencies=STAFF)
 def export_orders(days: int = Query(30, ge=1, le=365), db: Session = Depends(get_db)):
     since = date.today() - timedelta(days=days - 1)
     orders = order_query(db).filter(models.Order.order_date >= since).order_by(models.Order.id).all()
@@ -308,27 +353,31 @@ def export_orders(days: int = Query(30, ge=1, le=365), db: Session = Depends(get
 # ---------------------------------------------------------------------------
 @app.get("/api/orders", response_model=list[schemas.OrderOut])
 def list_orders(
+    request: Request,
     ids: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
-    """All orders, newest first. Pass `ids=1,2,3` to fetch just those (the
-    guest view uses this to load "your orders" in one request)."""
+    """All orders, newest first (staff only). Pass `ids=1,2,3` to fetch just
+    those: the guest view uses this, without signing in, to load "your
+    orders" in one request."""
+    if not ids:
+        auth.require_staff(request)
     if ids:
         try:
             wanted = [int(x) for x in ids.split(",") if x.strip()][:50]
         except ValueError:
             raise HTTPException(400, "ids must be a comma-separated list of numbers")
-        return load_orders(db, models.Order.id.in_(wanted))
+        return for_viewer(request, load_orders(db, models.Order.id.in_(wanted)))
     return load_orders(db)
 
 
 @app.get("/api/orders/{order_id}", response_model=schemas.OrderOut)
-def get_order(order_id: int, db: Session = Depends(get_db)):
-    return load_order(db, order_id)
+def get_order(order_id: int, request: Request, db: Session = Depends(get_db)):
+    return for_viewer(request, load_order(db, order_id))
 
 
 @app.post("/api/orders", response_model=schemas.OrderOut)
-def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
+def create_order(payload: schemas.OrderCreate, request: Request, db: Session = Depends(get_db)):
     if not payload.items:
         raise HTTPException(400, "An order needs at least one item")
 
@@ -385,10 +434,10 @@ def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
         ))
 
     db.commit()
-    return load_order(db, order.id)
+    return for_viewer(request, load_order(db, order.id))
 
 
-@app.post("/api/orders/{order_id}/assign", response_model=schemas.OrderOut)
+@app.post("/api/orders/{order_id}/assign", response_model=schemas.OrderOut, dependencies=STAFF)
 def assign_waiter(order_id: int, payload: schemas.AssignWaiter, db: Session = Depends(get_db)):
     order = get_or_404(db, models.Order, order_id, "Order")
     if order.status not in (models.OrderStatus.placed, models.OrderStatus.assigned):
@@ -404,7 +453,7 @@ def assign_waiter(order_id: int, payload: schemas.AssignWaiter, db: Session = De
     return load_order(db, order_id)
 
 
-@app.post("/api/orders/{order_id}/items/{order_item_id}/prepare", response_model=schemas.OrderOut)
+@app.post("/api/orders/{order_id}/items/{order_item_id}/prepare", response_model=schemas.OrderOut, dependencies=STAFF)
 def record_preparation(order_id: int, order_item_id: int, payload: schemas.AssignPreparer, db: Session = Depends(get_db)):
     prep = db.query(models.OrderPreparation).filter(
         models.OrderPreparation.order_id == order_id,
@@ -436,7 +485,7 @@ def record_preparation(order_id: int, order_item_id: int, payload: schemas.Assig
     return load_order(db, order_id)
 
 
-@app.post("/api/orders/{order_id}/serve", response_model=schemas.OrderOut)
+@app.post("/api/orders/{order_id}/serve", response_model=schemas.OrderOut, dependencies=STAFF)
 def mark_served(order_id: int, db: Session = Depends(get_db)):
     order = get_or_404(db, models.Order, order_id, "Order")
     if order.status != models.OrderStatus.assigned:
@@ -453,7 +502,7 @@ def mark_served(order_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/orders/{order_id}/cancel", response_model=schemas.OrderOut)
-def cancel_order(order_id: int, db: Session = Depends(get_db)):
+def cancel_order(order_id: int, request: Request, db: Session = Depends(get_db)):
     """A customer can cancel while the order is still just sitting in the
     queue — either nobody has picked it up yet, or a waiter has but no
     chef/bartender has actually started on any item. Once real prep work
@@ -470,12 +519,13 @@ def cancel_order(order_id: int, db: Session = Depends(get_db)):
 
     order.status = models.OrderStatus.cancelled
     db.commit()
-    return load_order(db, order_id)
+    return for_viewer(request, load_order(db, order_id))
 
 
 @app.post("/api/orders/{order_id}/pay", response_model=schemas.OrderOut)
 def pay_order(
     order_id: int,
+    request: Request,
     payload: Optional[schemas.PaymentCreate] = Body(default=None),
     db: Session = Depends(get_db),
 ):
@@ -497,11 +547,11 @@ def pay_order(
     ))
     order.status = models.OrderStatus.paid
     db.commit()
-    return load_order(db, order_id)
+    return for_viewer(request, load_order(db, order_id))
 
 
 @app.post("/api/orders/{order_id}/complaint", response_model=schemas.OrderOut)
-def submit_complaint(order_id: int, payload: schemas.ComplaintCreate, db: Session = Depends(get_db)):
+def submit_complaint(order_id: int, payload: schemas.ComplaintCreate, request: Request, db: Session = Depends(get_db)):
     order = get_or_404(db, models.Order, order_id, "Order")
     if order.status == models.OrderStatus.cancelled:
         raise HTTPException(400, "This order was cancelled")
@@ -514,10 +564,10 @@ def submit_complaint(order_id: int, payload: schemas.ComplaintCreate, db: Sessio
         description=payload.description.strip(),
     ))
     db.commit()
-    return load_order(db, order_id)
+    return for_viewer(request, load_order(db, order_id))
 
 
-@app.post("/api/complaints/{complaint_id}/resolve", response_model=schemas.OrderOut)
+@app.post("/api/complaints/{complaint_id}/resolve", response_model=schemas.OrderOut, dependencies=STAFF)
 def resolve_complaint(complaint_id: int, payload: schemas.ComplaintResolve, db: Session = Depends(get_db)):
     complaint = get_or_404(db, models.Complaint, complaint_id, "Complaint")
     if complaint.status == models.ComplaintStatus.resolved:
@@ -530,7 +580,7 @@ def resolve_complaint(complaint_id: int, payload: schemas.ComplaintResolve, db: 
 
 
 @app.post("/api/orders/{order_id}/rating", response_model=schemas.OrderOut)
-def submit_rating(order_id: int, payload: schemas.RatingCreate, db: Session = Depends(get_db)):
+def submit_rating(order_id: int, payload: schemas.RatingCreate, request: Request, db: Session = Depends(get_db)):
     order = get_or_404(db, models.Order, order_id, "Order")
     if order.status not in (models.OrderStatus.served, models.OrderStatus.paid):
         raise HTTPException(400, "You can rate an order once it has been served")
@@ -544,7 +594,7 @@ def submit_rating(order_id: int, payload: schemas.RatingCreate, db: Session = De
         comment=(payload.comment or "").strip() or None,
     ))
     db.commit()
-    return load_order(db, order_id)
+    return for_viewer(request, load_order(db, order_id))
 
 
 # ---------------------------------------------------------------------------
@@ -556,10 +606,15 @@ def service_request_query(db: Session):
 
 @app.get("/api/service-requests", response_model=list[schemas.ServiceRequestOut])
 def list_service_requests(
+    request: Request,
     table_number: Optional[int] = None,
     include_resolved: bool = False,
     db: Session = Depends(get_db),
 ):
+    """Open requests for every table (staff only), or for one table with
+    `table_number` (the guest view, no sign-in)."""
+    if table_number is None:
+        auth.require_staff(request)
     q = service_request_query(db)
     if table_number is not None:
         q = q.filter(models.ServiceRequest.table_number == table_number)
@@ -591,7 +646,7 @@ def create_service_request(payload: schemas.ServiceRequestCreate, db: Session = 
     return service_request_query(db).filter(models.ServiceRequest.id == req.id).first()
 
 
-@app.post("/api/service-requests/{request_id}/acknowledge", response_model=schemas.ServiceRequestOut)
+@app.post("/api/service-requests/{request_id}/acknowledge", response_model=schemas.ServiceRequestOut, dependencies=STAFF)
 def acknowledge_service_request(request_id: int, payload: schemas.ServiceRequestAcknowledge, db: Session = Depends(get_db)):
     req = get_or_404(db, models.ServiceRequest, request_id, "Request")
     if req.status == models.ServiceRequestStatus.resolved.value:
@@ -605,7 +660,7 @@ def acknowledge_service_request(request_id: int, payload: schemas.ServiceRequest
     return service_request_query(db).filter(models.ServiceRequest.id == req.id).first()
 
 
-@app.post("/api/service-requests/{request_id}/resolve", response_model=schemas.ServiceRequestOut)
+@app.post("/api/service-requests/{request_id}/resolve", response_model=schemas.ServiceRequestOut, dependencies=STAFF)
 def resolve_service_request(request_id: int, db: Session = Depends(get_db)):
     req = get_or_404(db, models.ServiceRequest, request_id, "Request")
     req.status = models.ServiceRequestStatus.resolved.value
@@ -618,7 +673,7 @@ def resolve_service_request(request_id: int, db: Session = Depends(get_db)):
 # Table QR codes — generated on request rather than stored, and just encode
 # a link back to this same app with the table number pre-filled.
 # ---------------------------------------------------------------------------
-@app.get("/api/qr/{table_number}")
+@app.get("/api/qr/{table_number}", dependencies=STAFF)
 def table_qr(table_number: int, request: Request):
     base = str(request.base_url).rstrip("/")
     url = f"{base}/?table={table_number}"
@@ -636,6 +691,9 @@ def table_qr(table_number: int, request: Request):
 
 @app.get("/qr", response_class=HTMLResponse)
 def qr_sheet(request: Request, count: int = Query(12, ge=1, le=60)):
+    if not auth.is_staff(request):
+        # A browser page, so answer with a page rather than JSON.
+        return HTMLResponse(SIGN_IN_FIRST_PAGE, status_code=401)
     base = str(request.base_url).rstrip("/")
     cards = "".join(
         f'<figure class="qr-card"><div class="qr-band"></div>'
@@ -677,6 +735,16 @@ def qr_sheet(request: Request, count: int = Query(12, ge=1, le=60)):
     <div class="actions"><button onclick="window.print()">Print cards</button><a href="/qr?count={min(count + 6, 60)}">Add 6 more tables</a><a href="/">Back to Chowly</a></div>
   </header>
   <div class="grid">{cards}</div>
+</body></html>"""
+
+
+SIGN_IN_FIRST_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff sign-in required, Chowly</title>
+<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 24px;line-height:1.5;color:#1C2036}a{color:#1D3264;font-weight:600}</style>
+</head><body>
+<h1>Staff sign-in required</h1>
+<p>The table QR sheet is for restaurant staff. <a href="/#manager">Sign in on the Manager view</a>, then open Table QR codes from there.</p>
 </body></html>"""
 
 

@@ -36,11 +36,16 @@ function legacyString(key) {
 }
 
 const ROLES = ["guest", "floor", "manager"];
+const STAFF_ROLES = ["floor", "manager"];
 
 const state = {
   role: ROLES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "guest",
   menu: [],
   staff: { waiters: [], chefs: [], bartenders: [] },
+
+  // staff sign-in (the cookie itself is HttpOnly; this mirrors /api/auth/me)
+  isStaff: false,
+  authConfigured: true,
 
   // guest
   tableNumber: legacyString("table"),
@@ -86,6 +91,12 @@ async function api(path, opts = {}) {
     headers: { "Content-Type": "application/json" },
     ...opts,
   });
+  if (res.status === 401 && state.isStaff && !path.startsWith("/auth/")) {
+    // The staff session ended (expired, or the password was changed).
+    setSignedIn(false);
+    if (STAFF_ROLES.includes(state.role)) renderSignIn();
+    throw new Error("Your staff session has ended. Sign in again.");
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({ detail: res.statusText }));
     let msg = body.detail || "Something went wrong";
@@ -196,6 +207,7 @@ const ICON = {
   download: svg('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>'),
   qr: svg('<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>'),
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
   refresh: svg('<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>'),
 };
 
@@ -345,6 +357,10 @@ async function loadManager() {
 
 async function refresh(full = false) {
   try {
+    if (STAFF_ROLES.includes(state.role) && !state.isStaff) {
+      renderSignIn();
+      return;
+    }
     if (state.role === "guest") {
       await Promise.all([loadMenu(), loadMyOrders(), loadMyRequests()]);
       pruneCart();
@@ -367,6 +383,95 @@ async function refresh(full = false) {
     fail(err);
   }
 }
+
+// =====================================================================
+// STAFF SIGN-IN (Floor and Manager are locked until then)
+// =====================================================================
+function setSignedIn(signedIn) {
+  state.isStaff = signedIn;
+  if (!signedIn) {
+    state.staff = { waiters: [], chefs: [], bartenders: [] };
+    Object.assign(state.floor, { orders: [], requests: [], stats: null });
+    state.manager.data = null;
+    state.seenOrderIds = null;
+    state.seenRequestIds = null;
+  }
+  document.querySelectorAll(".role-btn").forEach((b) => {
+    const locked = STAFF_ROLES.includes(b.dataset.role) && !signedIn;
+    b.classList.toggle("is-locked", locked);
+    if (locked) b.setAttribute("aria-label", `${b.textContent.trim()}, staff sign-in needed`);
+    else b.removeAttribute("aria-label");
+  });
+}
+
+function renderSignIn() {
+  const view = state.role === "manager" ? "Manager" : "Floor";
+  document.title = "Staff sign-in, Chowly";
+  closeModal();
+  app.innerHTML = `
+    <div class="page">
+      <section class="panel signin">
+        <span class="signin-icon">${ICON.lock}</span>
+        <h1 class="page-title">Staff sign-in</h1>
+        ${
+          state.authConfigured
+            ? `<p class="page-lede">${view} is for restaurant staff. Enter the staff password to continue.</p>
+               <form id="signin-form" class="signin-form" novalidate>
+                 <label class="field"><span class="field-label">Staff password</span>
+                   <input class="input" id="staff-password" name="password" type="password" autocomplete="current-password" required></label>
+                 <p class="signin-error" id="signin-error" role="alert"></p>
+                 <button class="btn btn-primary btn-block" type="submit" id="signin-submit">Sign in</button>
+               </form>`
+            : `<p class="page-lede">Staff sign-in isn't set up on this server yet. Set the <code>STAFF_PASSWORD</code> environment variable and restart the app.</p>`
+        }
+        <button type="button" class="btn btn-quiet btn-block" data-action="go-guest">Back to the menu</button>
+      </section>
+    </div>`;
+  document.getElementById("staff-password")?.focus();
+}
+
+async function signIn(form) {
+  const input = form.querySelector("#staff-password");
+  const error = form.querySelector("#signin-error");
+  const button = form.querySelector("#signin-submit");
+  if (!input.value) {
+    error.textContent = "Enter the staff password.";
+    input.focus();
+    return;
+  }
+  button.disabled = true;
+  error.textContent = "";
+  try {
+    await post("/auth/login", { password: input.value });
+    setSignedIn(true);
+    state.staff = await api("/staff");
+    toast("Signed in");
+    app.innerHTML = `<div class="page"><p class="empty" style="margin-top:40px">Loading\u2026</p></div>`;
+    await refresh(true);
+  } catch (err) {
+    error.textContent = err.message;
+    button.disabled = false;
+    input.select();
+  }
+}
+
+async function signOut() {
+  try {
+    await post("/auth/logout");
+  } catch (err) {
+    fail(err);
+    return;
+  }
+  setSignedIn(false);
+  toast("Signed out");
+  renderSignIn();
+}
+
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "signin-form") return;
+  e.preventDefault();
+  signIn(e.target);
+});
 
 // =====================================================================
 // GUEST
@@ -1203,7 +1308,8 @@ function renderFloor() {
     <div class="page">
       <div class="floor-head">
         <div>
-          <h1 class="page-title">Floor</h1>
+          <div class="section-head" style="margin:0"><h1 class="page-title">Floor</h1>
+            <button type="button" class="btn btn-quiet btn-small" data-action="sign-out">${ICON.lock}Sign out</button></div>
           <p class="page-lede">Pick up new orders, record who made each item, and take payment.</p>
           <div class="who-picker" role="group" aria-label="Who are you?">
             ${waiters
@@ -1420,6 +1526,7 @@ function renderManager() {
           <button type="button" class="btn btn-quiet btn-small" data-action="mgr-refresh">${ICON.refresh}Refresh</button>
           <a class="btn btn-quiet btn-small" href="/api/orders/export.csv?days=${Math.max(days, 1)}" download>${ICON.download}Download orders (CSV)</a>
           <a class="btn btn-quiet btn-small" href="/qr" target="_blank" rel="noopener">${ICON.qr}Table QR codes</a>
+          <button type="button" class="btn btn-quiet btn-small" data-action="sign-out">${ICON.lock}Sign out</button>
         </div>
       </div>
 
@@ -1700,6 +1807,8 @@ function printOrder(orderId) {
 // Event delegation
 // =====================================================================
 const actions = {
+  "sign-out": () => signOut(),
+  "go-guest": () => setRole("guest"),
   // guest
   "filter-category": (el) => {
     state.filter.category = el.dataset.value;
@@ -1999,6 +2108,7 @@ setInterval(tickTimers, 10000);
 setInterval(() => {
   if (document.visibilityState !== "visible") return;
   if (state.role === "manager") return; // forms there shouldn't shift under the cursor
+  if (STAFF_ROLES.includes(state.role) && !state.isStaff) return; // sign-in form showing
   if (isTyping() || state.modal) return;
   refresh(false);
 }, 6000);
@@ -2013,8 +2123,12 @@ async function init() {
   }
   document.querySelectorAll(".role-btn").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.role === state.role)));
   try {
-    state.staff = await api("/staff");
+    const me = await api("/auth/me");
+    state.authConfigured = me.configured;
+    setSignedIn(me.staff);
+    if (me.staff) state.staff = await api("/staff");
   } catch (err) {
+    setSignedIn(false);
     fail(err);
   }
   await refresh(true);
