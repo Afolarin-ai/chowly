@@ -1,11 +1,13 @@
 import csv
+import hmac
 import io
+import secrets
 from datetime import datetime, date, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 
 import qrcode
-from fastapi import FastAPI, Depends, HTTPException, Request, Body, Query
+from fastapi import FastAPI, Depends, HTTPException, Request, Body, Header, Query
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse, JSONResponse
 from sqlalchemy import func
@@ -26,6 +28,13 @@ STATIC_DIR = Path(__file__).parent / "static"
 # placing/cancelling/paying/rating/complaining about your own order, asking
 # for service) stay open: diners never sign in.
 STAFF = [Depends(auth.require_staff)]
+
+# Diners never sign in, so "your own order" is proven with the random token
+# returned once, when the order is placed. Guest routes that take an order id
+# read it from this header; signed-in staff don't need it.
+OrderToken = Annotated[Optional[str], Header(alias="X-Order-Token", description=(
+    "The guest_token from the POST /api/orders response. Not needed when signed in as staff."
+))]
 
 PAYMENT_METHOD_LABELS = {
     "card": "Card (pretend)",
@@ -69,14 +78,34 @@ def load_order(db: Session, order_id: int) -> models.Order:
     return orders[0]
 
 
-def for_viewer(request: Request, result):
-    """Order(s) as the caller may see them. Guest routes look orders up by
-    a guessable id, so only signed-in staff get the customer's phone number."""
+def token_matches(order: models.Order, token: Optional[str]) -> bool:
+    if not token or not order.guest_token:
+        return False
+    return hmac.compare_digest(token.encode(), order.guest_token.encode())
+
+
+def check_order_access(request: Request, order: models.Order, token: Optional[str]) -> None:
+    """Guests may act only on orders they placed, shown by the order's token.
+    A missing or wrong token gets the same 404 as an order that doesn't
+    exist, so guessing ids tells a guest nothing."""
+    if not auth.is_staff(request) and not token_matches(order, token):
+        raise HTTPException(404, "Order not found")
+
+
+def guest_order_or_404(db: Session, request: Request, order_id: int, token: Optional[str]) -> models.Order:
+    order = get_or_404(db, models.Order, order_id, "Order")
+    check_order_access(request, order, token)
+    return order
+
+
+def for_viewer(request: Request, result, schema=schemas.OrderOut):
+    """Order(s) as the caller may see them. Only signed-in staff get the
+    customer's phone number: a guest has no need for it."""
     if auth.is_staff(request):
         return result
 
     def redact(order):
-        out = schemas.OrderOut.model_validate(order)
+        out = schema.model_validate(order)
         out.customer.phone_number = None
         return out
 
@@ -355,28 +384,36 @@ def export_orders(days: int = Query(30, ge=1, le=365), db: Session = Depends(get
 def list_orders(
     request: Request,
     ids: Optional[str] = None,
+    tokens: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
     """All orders, newest first (staff only). Pass `ids=1,2,3` to fetch just
     those: the guest view uses this, without signing in, to load "your
-    orders" in one request."""
+    orders" in one request. Guests also pass `tokens=a,b,c`, each order's
+    guest_token in the same position as its id; an order whose token is
+    missing or wrong is left out, just as if it didn't exist."""
     if not ids:
         auth.require_staff(request)
-    if ids:
-        try:
-            wanted = [int(x) for x in ids.split(",") if x.strip()][:50]
-        except ValueError:
-            raise HTTPException(400, "ids must be a comma-separated list of numbers")
-        return for_viewer(request, load_orders(db, models.Order.id.in_(wanted)))
-    return load_orders(db)
+        return load_orders(db)
+    try:
+        wanted = [int(x) for x in ids.split(",") if x.strip()][:50]
+    except ValueError:
+        raise HTTPException(400, "ids must be a comma-separated list of numbers")
+    orders = load_orders(db, models.Order.id.in_(wanted))
+    if auth.is_staff(request):
+        return orders
+    given = dict(zip(wanted, (tokens or "").split(",")))
+    return for_viewer(request, [o for o in orders if token_matches(o, given.get(o.id))])
 
 
 @app.get("/api/orders/{order_id}", response_model=schemas.OrderOut)
-def get_order(order_id: int, request: Request, db: Session = Depends(get_db)):
-    return for_viewer(request, load_order(db, order_id))
+def get_order(order_id: int, request: Request, x_order_token: OrderToken = None, db: Session = Depends(get_db)):
+    order = load_order(db, order_id)
+    check_order_access(request, order, x_order_token)
+    return for_viewer(request, order)
 
 
-@app.post("/api/orders", response_model=schemas.OrderOut)
+@app.post("/api/orders", response_model=schemas.OrderCreatedOut)
 def create_order(payload: schemas.OrderCreate, request: Request, db: Session = Depends(get_db)):
     if not payload.items:
         raise HTTPException(400, "An order needs at least one item")
@@ -411,6 +448,7 @@ def create_order(payload: schemas.OrderCreate, request: Request, db: Session = D
         restaurant_id=restaurant.id,
         table_number=payload.table_number,
         status=models.OrderStatus.placed,
+        guest_token=secrets.token_urlsafe(16),
     )
     db.add(order)
     db.flush()
@@ -434,7 +472,8 @@ def create_order(payload: schemas.OrderCreate, request: Request, db: Session = D
         ))
 
     db.commit()
-    return for_viewer(request, load_order(db, order.id))
+    # The only response that carries the token: the diner's device keeps it.
+    return for_viewer(request, load_order(db, order.id), schema=schemas.OrderCreatedOut)
 
 
 @app.post("/api/orders/{order_id}/assign", response_model=schemas.OrderOut, dependencies=STAFF)
@@ -502,13 +541,13 @@ def mark_served(order_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/orders/{order_id}/cancel", response_model=schemas.OrderOut)
-def cancel_order(order_id: int, request: Request, db: Session = Depends(get_db)):
+def cancel_order(order_id: int, request: Request, x_order_token: OrderToken = None, db: Session = Depends(get_db)):
     """A customer can cancel while the order is still just sitting in the
     queue — either nobody has picked it up yet, or a waiter has but no
     chef/bartender has actually started on any item. Once real prep work
     has begun, it's too late: cancelling would waste food already being
     made."""
-    order = get_or_404(db, models.Order, order_id, "Order")
+    order = guest_order_or_404(db, request, order_id, x_order_token)
 
     prep_started = any(p.status == models.PreparationStatus.completed for p in order.preparations)
     cancellable = order.status == models.OrderStatus.placed or (
@@ -527,12 +566,13 @@ def pay_order(
     order_id: int,
     request: Request,
     payload: Optional[schemas.PaymentCreate] = Body(default=None),
+    x_order_token: OrderToken = None,
     db: Session = Depends(get_db),
 ):
     """Record a pretend payment. The body is optional so the original
     no-body call still works: it defaults to card with no tip."""
     payload = payload or schemas.PaymentCreate()
-    order = get_or_404(db, models.Order, order_id, "Order")
+    order = guest_order_or_404(db, request, order_id, x_order_token)
     if order.payment:
         raise HTTPException(400, "Order is already paid")
     if order.status != models.OrderStatus.served:
@@ -551,8 +591,9 @@ def pay_order(
 
 
 @app.post("/api/orders/{order_id}/complaint", response_model=schemas.OrderOut)
-def submit_complaint(order_id: int, payload: schemas.ComplaintCreate, request: Request, db: Session = Depends(get_db)):
-    order = get_or_404(db, models.Order, order_id, "Order")
+def submit_complaint(order_id: int, payload: schemas.ComplaintCreate, request: Request,
+                     x_order_token: OrderToken = None, db: Session = Depends(get_db)):
+    order = guest_order_or_404(db, request, order_id, x_order_token)
     if order.status == models.OrderStatus.cancelled:
         raise HTTPException(400, "This order was cancelled")
     if order.complaint:
@@ -580,8 +621,9 @@ def resolve_complaint(complaint_id: int, payload: schemas.ComplaintResolve, db: 
 
 
 @app.post("/api/orders/{order_id}/rating", response_model=schemas.OrderOut)
-def submit_rating(order_id: int, payload: schemas.RatingCreate, request: Request, db: Session = Depends(get_db)):
-    order = get_or_404(db, models.Order, order_id, "Order")
+def submit_rating(order_id: int, payload: schemas.RatingCreate, request: Request,
+                  x_order_token: OrderToken = None, db: Session = Depends(get_db)):
+    order = guest_order_or_404(db, request, order_id, x_order_token)
     if order.status not in (models.OrderStatus.served, models.OrderStatus.paid):
         raise HTTPException(400, "You can rate an order once it has been served")
     if order.rating:

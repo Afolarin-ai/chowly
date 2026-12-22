@@ -14,6 +14,7 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
     "order_items": {"notes": "VARCHAR"},
     "payments": {"tip_amount": "FLOAT DEFAULT 0"},
     "complaints": {"resolution_note": "TEXT", "resolved_at": "TIMESTAMP"},
+    "orders": {"guest_token": "VARCHAR"},
 }
 
 

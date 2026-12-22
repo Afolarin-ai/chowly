@@ -35,6 +35,19 @@ function legacyString(key) {
   try { return String(JSON.parse(raw)); } catch { return raw; }
 }
 
+// Orders placed from this device, as { id, token }. The token comes back
+// only when the order is placed, and the server asks for it before showing
+// or changing the order: order ids are guessable, the token isn't. Older
+// versions stored bare ids. Those orders were placed before tokens existed,
+// so the server won't show them to a guest any more: drop them.
+function loadMyOrderRefs() {
+  const saved = store.get("my_orders", []);
+  const list = Array.isArray(saved) ? saved : [];
+  const refs = list.filter((r) => r && Number.isInteger(r.id) && typeof r.token === "string" && r.token);
+  if (refs.length !== list.length) store.set("my_orders", refs);
+  return refs;
+}
+
 const ROLES = ["guest", "floor", "manager"];
 const STAFF_ROLES = ["floor", "manager"];
 
@@ -51,7 +64,7 @@ const state = {
   tableNumber: legacyString("table"),
   customerName: legacyString("customer_name"),
   cart: store.get("cart", {}),            // menu_item_id -> { qty, notes }
-  myOrderIds: store.get("my_orders", []),
+  myOrderRefs: loadMyOrderRefs(),         // [{ id, token }], see loadMyOrderRefs
   myOrders: [],
   myRequests: [],
   filter: { category: "all", query: "", tags: [] },
@@ -87,9 +100,10 @@ const tipEl = document.getElementById("chart-tip");
 // Small helpers
 // ---------------------------------------------------------------------
 async function api(path, opts = {}) {
+  const { headers, ...rest } = opts;
   const res = await fetch(`/api${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...opts,
+    ...rest,
+    headers: { "Content-Type": "application/json", ...headers },
   });
   if (res.status === 401 && state.isStaff && !path.startsWith("/auth/")) {
     // The staff session ended (expired, or the password was changed).
@@ -106,7 +120,16 @@ async function api(path, opts = {}) {
   return res.status === 204 ? null : res.json();
 }
 
-const post = (path, body) => api(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+const post = (path, body, headers) =>
+  api(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), headers });
+
+// Guest actions on an order prove it's ours with its token. Staff on the
+// Floor view don't have one and don't need it: their sign-in cookie does.
+function orderTokenHeader(orderId) {
+  const ref = state.myOrderRefs.find((r) => r.id === orderId);
+  return ref ? { "X-Order-Token": ref.token } : {};
+}
+const postOrder = (orderId, action, body) => post(`/orders/${orderId}/${action}`, body, orderTokenHeader(orderId));
 
 let toastTimer;
 function toast(message, kind = "info") {
@@ -310,12 +333,15 @@ async function loadMenu() {
 }
 
 async function loadMyOrders() {
-  if (!state.myOrderIds.length) {
+  if (!state.myOrderRefs.length) {
     state.myOrders = [];
     return;
   }
   const previous = new Map(state.myOrders.map((o) => [o.id, o.status]));
-  const orders = await api(`/orders?ids=${state.myOrderIds.slice(-50).join(",")}`);
+  const recent = state.myOrderRefs.slice(-50);
+  const ids = recent.map((r) => r.id).join(",");
+  const tokens = recent.map((r) => encodeURIComponent(r.token)).join(",");
+  const orders = await api(`/orders?ids=${ids}&tokens=${tokens}`);
   state.myOrders = orders.sort((a, b) => b.id - a.id);
   // Let the guest know when something changes while they're looking elsewhere.
   for (const o of state.myOrders) {
@@ -777,8 +803,8 @@ async function placeOrder() {
     });
     state.cart = {};
     saveCart();
-    state.myOrderIds.push(order.id);
-    store.set("my_orders", state.myOrderIds);
+    state.myOrderRefs.push({ id: order.id, token: order.guest_token });
+    store.set("my_orders", state.myOrderRefs);
     state.myOrders.unshift(order);
     state.drawerOpen = false;
     renderGuest();
@@ -1170,7 +1196,7 @@ async function confirmPayment() {
   const m = state.modal;
   const order = findOrder(m.orderId);
   try {
-    const updated = await post(`/orders/${order.id}/pay`, { payment_method: m.method, tip_amount: tipAmount(m, order) });
+    const updated = await postOrder(order.id, "pay", { payment_method: m.method, tip_amount: tipAmount(m, order) });
     applyOrderUpdate(updated);
     closeModal();
     toast(state.role === "guest" ? "Paid. Thanks for eating with us" : `Order ${order.id} paid`);
@@ -1837,7 +1863,7 @@ const actions = {
   cancel: (el) => {
     const id = Number(el.dataset.order);
     if (!confirm(`Cancel order ${id}? The kitchen hasn't started on it yet.`)) return;
-    orderAction(() => post(`/orders/${id}/cancel`), `Order ${id} cancelled`);
+    orderAction(() => postOrder(id, "cancel"), `Order ${id} cancelled`);
   },
   pay: (el) => openModal({ type: "pay", orderId: Number(el.dataset.order), method: "card", tipPct: 10, customTip: "", split: 1 }),
   print: (el) => printOrder(Number(el.dataset.order)),
@@ -1856,7 +1882,7 @@ const actions = {
     const draft = state.drafts[id] || {};
     if (!draft.rating) return toast("Tap a star first", "error");
     const res = await orderAction(
-      () => post(`/orders/${id}/rating`, { rating_value: draft.rating, comment: (draft.comment || "").trim() || null }),
+      () => postOrder(id, "rating", { rating_value: draft.rating, comment: (draft.comment || "").trim() || null }),
       "Thanks, the kitchen will see that"
     );
     if (res) {
@@ -1873,7 +1899,7 @@ const actions = {
     const id = Number(el.dataset.order);
     const text = ((state.drafts[id] || {}).complaint || "").trim();
     if (!text) return toast("Tell us what happened first", "error");
-    const res = await orderAction(() => post(`/orders/${id}/complaint`, { description: text }), "Sent. The manager will reply on this order");
+    const res = await orderAction(() => postOrder(id, "complaint", { description: text }), "Sent. The manager will reply on this order");
     if (res) delete state.drafts[id].complaint;
   },
 
