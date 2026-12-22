@@ -1,21 +1,27 @@
 // End-to-end order flow across Guest, Floor and Manager.
 //
-//   node qa/flow.js [--shots qa/out/flow]
+//   node qa/flow.js [--shots qa/out/flow] [--phone]
+//
+// --phone runs the whole flow on a 390x844 touch screen, where the order
+// panel is a drawer that has to be opened from the order bar.
 //
 // Exits non-zero if any step fails or the page logs an error. Run it against
 // a fresh demo server (qa/serve-demo.sh): it expects the seeded menu and staff.
 const fs = require('fs');
 const { chromium } = require('playwright');
-const { appUrl, arg, watchErrors } = require('./lib');
+const { appUrl, arg, flag, watchErrors } = require('./lib');
 
 const shots = arg('shots', null);
+const phone = flag('phone');
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const snap = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
 
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext(phone
+    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }
+    : { viewport: { width: 1440, height: 900 } });
   const guest = await ctx.newPage();
   const floor = await ctx.newPage();
   watchErrors(guest, 'guest', errors);
@@ -23,6 +29,18 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   for (const p of [guest, floor]) p.on('dialog', (d) => d.accept());
   const step = (s) => console.log('OK', s);
   const check = (cond, msg) => { if (!cond) throw new Error(msg); };
+  // On a phone the order panel is a drawer: open it from the order bar, close it to reach the menu.
+  const openOrder = async () => {
+    if (!phone) return;
+    await guest.click('#cart-fab');
+    await guest.waitForSelector('.order-panel.is-open');
+    await guest.waitForTimeout(350);
+  };
+  const closeOrder = async () => {
+    if (!phone) return;
+    await guest.click('.order-panel .drawer-close');
+    await guest.waitForSelector('.order-panel.is-open', { state: 'detached' });
+  };
 
   // ---- guest builds an order with a note ----
   await guest.goto(appUrl('', '?table=9'));
@@ -31,17 +49,25 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   await guest.fill('#item-note', 'Go easy on the pepper');
   await guest.click('[data-action=modal-qty][data-delta="1"]');
   await guest.click('#item-confirm');
+  await openOrder();
   await guest.waitForSelector('.cart-line');
   step('dish modal adds a dish with a note: ' + (await guest.textContent('.cart-note')).trim());
   await guest.waitForSelector('.rec');
   const recName = (await guest.textContent('.rec .rec-name')).trim();
   await guest.click('.rec .add-btn');
   step('added suggestion: ' + recName);
+  await closeOrder();
   await guest.fill('#menu-search', 'zobo');
   const found = await guest.$$eval('.dish-name', (els) => els.map((e) => e.textContent.trim()));
   check(found.length && found.every((n) => /zobo/i.test(n)), 'search for zobo returned ' + found.join(', '));
   step('search zobo -> ' + found.join(', '));
   await guest.fill('#menu-search', '');
+  if (phone) {
+    const bar = (await guest.textContent('#cart-fab')).replace(/\s+/g, ' ').trim();
+    check(/View order/.test(bar), 'order bar says ' + bar);
+    step('order bar: ' + bar);
+  }
+  await openOrder();
   await guest.click('[data-action=place-order]');
   await guest.waitForSelector('#my-orders .ticket');
   const orderTitle = await guest.textContent('#my-orders .ticket-title');

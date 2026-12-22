@@ -31,6 +31,7 @@ Then, in another terminal:
 | `node qa/screens.js` | Full-page screenshots of Guest, Floor and Manager at 360, 390, 768 and 1280px, light and dark, into `qa/out/screens` |
 | `node qa/audit.js --compare qa/baseline/audit.json` | Sideways scroll, touch targets under 44px, text under 13px and text contrast, compared with the baseline |
 | `node qa/flow.js` | The whole order flow: order with a note, waiter request, pick up, record who cooked each item, serve, pay with tip and split, rate, complain, manager reply, order again, add a dish |
+| `node qa/flow.js --phone` | The same flow on a 390x844 touch screen, opening the order drawer from the order bar the way a guest would |
 | `python -m pytest` | The API tests |
 
 Run screenshots and audits before `flow.js`, because the flow adds orders to

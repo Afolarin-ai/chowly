@@ -283,7 +283,7 @@ function setRole(role, { fromHash = false } = {}) {
   if (!fromHash && location.hash.slice(1) !== role) history.replaceState(null, "", role === "guest" ? location.pathname + location.search : `#${role}`);
   closeModal();
   state.drawerOpen = false;
-  app.innerHTML = `<div class="page"><p class="empty is-loading" role="status" style="margin-top:40px">Loading\u2026</p></div>`;
+  app.innerHTML = loadingHtml(role);
   refresh(true).then(() => window.scrollTo({ top: 0 }));
 }
 
@@ -427,6 +427,22 @@ function renderGuest() {
   renderMyOrders();
   renderMenuSections();
   renderOrderPanel();
+}
+
+// What shows while a view's data loads: skeleton cards for the guest menu,
+// the turning Oniko rings for the staff views.
+function loadingHtml(role) {
+  return role === "guest" ? guestSkeletonHtml() : `<div class="page"><p class="empty is-loading" role="status" style="margin-top:40px">Loading\u2026</p></div>`;
+}
+
+function guestSkeletonHtml() {
+  const card = `<div class="dish skeleton"><span class="sk-photo"></span><div class="dish-body"><span class="sk-line is-title"></span><span class="sk-line"></span><span class="sk-line is-short"></span></div></div>`;
+  return `
+    <section class="hero hero--skeleton" aria-hidden="true"><div class="hero-inner"></div></section>
+    <div class="page" aria-busy="true">
+      <p class="visually-hidden" role="status">Loading the menu\u2026</p>
+      <div class="menu-grid skeleton-grid" aria-hidden="true">${card.repeat(6)}</div>
+    </div>`;
 }
 
 function heroHeadline() {
@@ -575,7 +591,7 @@ function renderOrderPanel() {
 
   if (fab) {
     fab.classList.toggle("has-items", count > 0 && !state.drawerOpen);
-    fab.innerHTML = `<span>View your order (${count})</span><span class="num">${money(total)}</span>`;
+    fab.innerHTML = `<span>View order \u00b7 ${plural(count, "item")}</span><span class="num">${money(total)}</span>`;
   }
 
   const body = !lines.length
@@ -2012,6 +2028,7 @@ async function init() {
     localStorage.setItem("chowly_table", JSON.stringify(tableParam));
   }
   document.querySelectorAll(".role-btn").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.role === state.role)));
+  app.innerHTML = loadingHtml(state.role);
   try {
     state.staff = await api("/staff");
   } catch (err) {

@@ -193,8 +193,9 @@ img { max-width: 100%; display: block; }
   height: 20px;
   padding: 0 var(--s-1);
   border-radius: var(--r-chip);
-  background: var(--palm);
-  color: var(--on-palm);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
   font-size: var(--fs-label);
   font-weight: 700;
   line-height: 20px;
@@ -681,13 +682,14 @@ img { max-width: 100%; display: block; }
   border: 0;
   display: grid;
   place-items: center;
-  background: var(--palm);
-  color: var(--on-palm);
+  background: var(--indigo);
+  color: var(--color-on-brand);
 }
-.add-btn:hover { background: var(--palm-hover); }
+.add-btn:hover { background: var(--indigo-soft); }
+[data-theme="dark"] .add-btn:hover { background: var(--indigo-500); }
 .add-btn svg { width: 20px; height: 20px; }
 
-.dish.is-in-cart { box-shadow: 0 0 0 2px var(--palm), var(--shadow-card); }
+.dish.is-in-cart { box-shadow: 0 0 0 2px var(--indigo); }
 
 .dish-count {
   position: absolute;
@@ -697,8 +699,9 @@ img { max-width: 100%; display: block; }
   height: 32px;
   padding: 0 var(--s-2);
   border-radius: var(--r-chip);
-  background: var(--palm);
-  color: var(--on-palm);
+  background: var(--indigo);
+  color: var(--color-on-brand);
+  box-shadow: 0 0 0 2px var(--paper);
   font-weight: 800;
   display: grid;
   place-items: center;
@@ -706,6 +709,21 @@ img { max-width: 100%; display: block; }
 }
 
 .no-results { margin-top: var(--s-6); }
+
+/* Skeleton cards stand in for the menu while it loads, in the same
+   grid, so nothing jumps when the real dishes arrive. */
+.hero--skeleton .hero-inner { min-height: 436px; }
+.skeleton-grid { margin-top: var(--s-6); }
+.skeleton .sk-photo, .skeleton .sk-line {
+  display: block;
+  background: var(--paper-sunk);
+  animation: sk-pulse 1.1s ease-in-out infinite alternate;
+}
+.skeleton .sk-photo { aspect-ratio: 4 / 3; }
+.skeleton .sk-line { height: 14px; border-radius: var(--r-tag); margin-top: var(--s-2); }
+.skeleton .sk-line.is-title { height: 20px; width: 70%; margin-top: 0; }
+.skeleton .sk-line.is-short { width: 40%; }
+@keyframes sk-pulse { from { opacity: 1; } to { opacity: .45; } }
 
 /* ----- order panel ----- */
 .order-panel {
@@ -1536,6 +1554,17 @@ img { max-width: 100%; display: block; }
     box-shadow: var(--shadow-float);
   }
   .order-panel.is-open { transform: none; }
+  .order-panel::before {
+    /* a handle, so the drawer reads as a sheet that can be put away */
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: var(--s-2) auto 0;
+    border-radius: var(--r-chip);
+    background: var(--line-strong);
+    flex: none;
+  }
   .drawer-close { display: grid; }
   .cart-fab.has-items { display: flex; }
   .drawer-scrim {
@@ -1574,6 +1603,42 @@ img { max-width: 100%; display: block; }
   .prep-row { grid-template-columns: minmax(0, 1fr); }
   .prep-controls .select { flex: 1; width: auto; }
   .kpi { margin-right: var(--s-3); padding-right: var(--s-3); }
+}
+
+@media (min-width: 641px) and (max-width: 1080px) {
+  /* tablets: the band stacks, so the four requests sit in one row */
+  .service-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hero--skeleton .hero-inner { min-height: 600px; }
+}
+
+@media (max-width: 640px) {
+  /* Compact welcome band (decision 4): the same form and the same four
+     requests, with less around them, so dishes start on the first screen */
+  :root { --eleko-strip: 24px; }
+  .hero-inner { padding: var(--s-5) var(--s-4) calc(var(--s-4) + var(--eleko-strip)); gap: var(--s-4); }
+  .hero h1 { font-size: var(--fs-heading); line-height: 1.1; }
+  .hero-lede { display: none; }
+  .hero-form { margin-top: var(--s-3); }
+  .service { background: none; border: 0; padding: 0; }
+  .service h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .service p { display: none; }
+  .service-btn { min-height: var(--target); padding: var(--s-2) var(--s-3); }
+  .hero--skeleton .hero-inner { min-height: 336px; }
+
+  /* dialogs rise from the bottom edge like the order drawer, with a handle */
+  .modal::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: var(--s-2) auto 0;
+    border-radius: var(--r-chip);
+    background: var(--line-strong);
+    flex: none;
+  }
+  .modal-backdrop { place-items: end center; padding: 0; }
+  .modal { width: 100%; max-height: 92vh; border-radius: var(--r-card) var(--r-card) 0 0; }
+  .modal-photo { aspect-ratio: 16 / 9; }
 }
 
 @media (max-width: 400px) {
