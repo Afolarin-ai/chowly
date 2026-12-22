@@ -283,7 +283,7 @@ function setRole(role, { fromHash = false } = {}) {
   if (!fromHash && location.hash.slice(1) !== role) history.replaceState(null, "", role === "guest" ? location.pathname + location.search : `#${role}`);
   closeModal();
   state.drawerOpen = false;
-  app.innerHTML = `<div class="page"><p class="empty" style="margin-top:40px">Loading\u2026</p></div>`;
+  app.innerHTML = `<div class="page"><p class="empty is-loading" role="status" style="margin-top:40px">Loading\u2026</p></div>`;
   refresh(true).then(() => window.scrollTo({ top: 0 }));
 }
 

@@ -44,7 +44,15 @@
   --r-l: var(--r-card);
   --focus: 0 0 0 3px var(--color-surface), 0 0 0 5px var(--color-focus);
   --topbar-h: 68px;
-  --pattern: url("/static/images/adire.svg");
+  /* Adire marks, each with one job (see tokens.css for the colours):
+     Eleko panels on indigo fields, Oniko rings for waiting and empty
+     states, Alabere stitch lines for dividers and perforations. */
+  --pattern: url("/static/images/eleko.svg");
+  --pattern-band: url("/static/images/eleko-band.svg");
+  --oniko: url("/static/images/oniko.svg");
+  --stitch: repeating-linear-gradient(90deg, var(--color-stitch) 0 6px, transparent 6px 10px);
+  --stitch-v: repeating-linear-gradient(180deg, currentColor 0 6px, transparent 6px 10px);
+  --eleko-strip: 32px;
 }
 
 /* =====================================================================
@@ -360,6 +368,32 @@ img { max-width: 100%; display: block; }
   color: var(--ink-soft);
   text-align: center;
 }
+/* Alabere: stitched dividers between sections. Drawn as a separate
+   layer at the bottom edge so text above stays on a plain colour. */
+.order-panel-head, .floor-head, .drawer-section > summary { position: relative; }
+.menu-toolbar::after, .order-panel-head::after, .floor-head::after, .drawer-section > summary::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-image: var(--stitch);
+  pointer-events: none;
+}
+
+.empty::before, .order-panel-empty::before {
+  /* Oniko: tie-resist rings on an indigo disc */
+  content: "";
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto var(--s-3);
+  border-radius: 50%;
+  background: var(--indigo) var(--oniko) center / 100% no-repeat;
+}
+.empty.is-loading::before { animation: oniko-turn 2.4s linear infinite; }
+@keyframes oniko-turn { to { transform: rotate(1turn); } }
 .empty strong { display: block; color: var(--ink); font-size: var(--fs-item); margin-bottom: var(--s-1); }
 
 /* =====================================================================
@@ -374,24 +408,26 @@ img { max-width: 100%; display: block; }
 }
 
 /* =====================================================================
-   Guest — hero (the one place the adire cloth is shown in full)
+   Guest — welcome band (the guest screen's one patterned area)
    ===================================================================== */
 .hero {
   position: relative;
   background-color: var(--indigo);
-  background-image: var(--pattern);
-  background-size: 132px;
   color: var(--color-on-brand);
   overflow: hidden;
 }
 .hero::after {
-  /* deepen the cloth behind the text, let it breathe on the right */
+  /* Eleko panels run along the bottom edge, like a cloth border,
+     so the pattern never sits behind text */
   content: "";
   position: absolute;
-  inset: 0;
-  /* a flat wash of indigo quiets the cloth behind the text */
-  background: var(--indigo);
-  opacity: .78;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--eleko-strip);
+  background-image: var(--pattern-band);
+  background-size: auto 100%;
+  background-position: left top;
   pointer-events: none;
 }
 
@@ -400,7 +436,7 @@ img { max-width: 100%; display: block; }
   z-index: 1;
   max-width: 1320px;
   margin: 0 auto;
-  padding: clamp(36px, 6vw, 64px) clamp(16px, 4vw, 40px) clamp(32px, 5vw, 48px);
+  padding: clamp(36px, 6vw, 64px) clamp(16px, 4vw, 40px) calc(clamp(32px, 5vw, 48px) + var(--eleko-strip));
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: var(--s-7);
@@ -498,8 +534,7 @@ img { max-width: 100%; display: block; }
   align-items: center;
   gap: var(--s-2) var(--s-3);
   padding: var(--s-3) 0;
-  background: var(--cotton);
-  border-bottom: 1px solid var(--line);
+  background-color: var(--cotton);
   /* cover card outlines that scroll underneath at the edges */
   box-shadow: -8px 0 0 var(--cotton), 8px 0 0 var(--cotton);
 }
@@ -583,7 +618,7 @@ img { max-width: 100%; display: block; }
   place-items: center;
   background-color: var(--indigo);
   background-image: var(--pattern);
-  background-size: 90px;
+  background-size: 64px;
   color: var(--color-on-brand);
   font-size: var(--fs-display);
   font-weight: 800;
@@ -691,7 +726,6 @@ img { max-width: 100%; display: block; }
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s-2);
-  border-bottom: 1px solid var(--line);
 }
 .order-panel-head h2 {
   margin: 0;
@@ -729,7 +763,7 @@ img { max-width: 100%; display: block; }
   font-size: var(--fs-item);
   background-color: var(--indigo);
   background-image: var(--pattern);
-  background-size: 40px;
+  background-size: 48px;
 }
 
 .cart-line-name { font-weight: 650; line-height: 1.2; }
@@ -829,10 +863,9 @@ img { max-width: 100%; display: block; }
 .ticket--cancelled { opacity: .65; }
 
 .ticket-stub {
+  position: relative;
   grid-row: 1 / span 20;
   background-color: var(--accent);
-  background-image: linear-gradient(var(--accent) 0 78px, transparent 78px), var(--pattern);
-  background-size: auto, 72px;
   color: #FFFFFF;
   display: flex;
   flex-direction: column;
@@ -841,6 +874,18 @@ img { max-width: 100%; display: block; }
   gap: 2px;
 }
 .ticket-stub small { font-size: var(--fs-label); font-weight: 600; color: inherit; }
+.ticket-stub::after {
+  /* Alabere: a stitched perforation where the stub tears off */
+  content: "";
+  position: absolute;
+  top: var(--s-2);
+  bottom: var(--s-2);
+  right: 4px;
+  width: 2px;
+  background-image: var(--stitch-v);
+  opacity: .45;
+  pointer-events: none;
+}
 .ticket-stub strong { font-size: var(--fs-title); font-weight: 800; font-stretch: var(--stretch-headline); line-height: 1; font-variant-numeric: tabular-nums; }
 
 .ticket--placed { --accent: var(--palm); }
@@ -1009,7 +1054,6 @@ img { max-width: 100%; display: block; }
   gap: var(--s-5);
   align-items: end;
   padding: var(--s-6) 0 var(--s-5);
-  border-bottom: 1px solid var(--line);
 }
 
 .page-title {
@@ -1178,7 +1222,6 @@ img { max-width: 100%; display: block; }
   font-stretch: var(--stretch-headline);
   letter-spacing: -0.02em;
   padding: var(--s-2) 0;
-  border-bottom: 1px solid var(--line);
 }
 .drawer-section > summary::-webkit-details-marker { display: none; }
 .drawer-section > summary::before {

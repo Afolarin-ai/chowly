@@ -45,6 +45,7 @@
   --color-text-faint: #66686E;  /* 4.62 on sunk, the lowest it sits on */
   --color-border: rgba(41, 43, 48, 0.12);
   --color-border-strong: rgba(41, 43, 48, 0.24);
+  --color-stitch: rgba(41, 43, 48, 0.34);   /* Alabere stitch lines */
 
   --color-brand: var(--adire-indigo);
   --color-brand-deep: var(--indigo-800);
@@ -131,6 +132,7 @@
   --color-text-faint: #A29D91;
   --color-border: rgba(246, 241, 231, 0.1);
   --color-border-strong: rgba(246, 241, 231, 0.2);
+  --color-stitch: rgba(246, 241, 231, 0.3);
 
   --color-brand: var(--indigo-600);       /* white on it: 8.53 */
   --color-brand-deep: var(--indigo-900);

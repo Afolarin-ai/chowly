@@ -49,10 +49,13 @@ chowly/
 │   ├── database.py       # engine/session setup, SQLite<->Postgres switch
 │   └── static/           # the entire frontend
 │       ├── index.html
+│       ├── css/tokens.css # colours, type, spacing, corners (shared)
 │       ├── css/style.css
 │       ├── js/app.js
 │       └── images/
-│           ├── adire.svg # the generated adire pattern tile
+│           ├── eleko.svg # Adire starch-resist panel tile (indigo fields)
+│           ├── eleko-band.svg # the same panels in one row, for border strips
+│           ├── oniko.svg # Adire tie-resist rings (loading, empty states)
 │           ├── food/     # dish photography, one file per menu item
 │           └── bg/       # v1 background photos (no longer used by the UI)
 ├── tests/                # pytest suite for the API (25 tests)
@@ -629,10 +632,15 @@ cloth:
   headlines, normal width for reading, tabular figures for prices and
   timers. Corners are 4px (tags), 8px (controls) and 12px (cards); only
   filter chips and counts are pills. Every control is at least 44px.
-- **The one bold move:** a generated SVG adire tile (concentric
-  "moons", dot fields, ladders, stitched grid). It's used on the guest
-  hero, on every ticket stub (coloured by status), and on QR cards.
-  Everything else stays quiet.
+- **Adire, with a job for each mark:** three resist-dyeing techniques,
+  drawn as abstract geometry rather than copies of named designs.
+  *Eleko* (starch-resist panels, `eleko.svg`) runs as a border strip
+  along the guest welcome band and the QR sheet, on QR cards and on
+  blank dish tiles: always ivory on indigo, about 20% strength, and
+  never behind text. *Oniko* (tie-resist rings, `oniko.svg`) marks
+  empty states and turns slowly while the app loads. *Alabere*
+  (stitch-resist lines, drawn in CSS) divides sections and perforates
+  each ticket stub. One patterned area per screen.
 - Kept from v1 on purpose: real dish photography, ticket cards, the
   kitchen rail, and dark mode (its own colours, not an inversion).
 - Chart colours were checked for colour-blind separation and contrast in
