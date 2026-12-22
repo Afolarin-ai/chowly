@@ -1435,7 +1435,7 @@ function renderManager() {
         <section class="panel panel--wide"><h2>Complaints</h2><p class="panel-sub">Your reply is shown to the guest on their order.</p>${complaintsHtml(data.complaints)}</section>
         <section class="panel panel--wide"><h2>Team</h2><p class="panel-sub">Who served and who cooked ${rangeLabel}.</p>${staffHtml(data)}</section>
         <section class="panel panel--wide">
-          <div class="section-head" style="margin:0 0 4px"><h2 style="font-size:22px;font-stretch:100%">Menu</h2>
+          <div class="section-head" style="margin:0 0 4px"><h2 style="font-size:var(--fs-heading);font-stretch:100%">Menu</h2>
             <button type="button" class="btn btn-primary btn-small" data-action="dish-new">${ICON.plus}Add a dish</button></div>
           <p class="panel-sub">Changes show on guests' phones within a few seconds.</p>
           ${menuEditorHtml()}

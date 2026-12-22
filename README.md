@@ -624,9 +624,11 @@ cloth:
   Dark mode is "Indigo Night": ivory text on deep indigo.
 - Earlier palettes (a dark navy, then a bright blue with kola orange)
   were replaced; see the git history.
-- **Type:** one family, Bricolage Grotesque, using its width axis:
-  condensed and heavy for headlines, normal width for reading, tabular
-  figures for prices and timers.
+- **Type:** one family, Archivo (it has the naira sign, tabular figures
+  and a width axis). Seven sizes from 13 to 44px, slightly narrow for
+  headlines, normal width for reading, tabular figures for prices and
+  timers. Corners are 4px (tags), 8px (controls) and 12px (cards); only
+  filter chips and counts are pills. Every control is at least 44px.
 - **The one bold move:** a generated SVG adire tile (concentric
   "moons", dot fields, ladders, stitched grid). It's used on the guest
   hero, on every ticket stub (coloured by status), and on QR cards.

@@ -649,25 +649,25 @@ def qr_sheet(request: Request, count: int = Query(12, ge=1, le=60)):
 <title>Chowly table QR codes</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 <style>
   :root {{ --indigo:#1D3264; --cotton:#F6F1E7; --palm:#D8784F; --ink:#292B30; }}
   * {{ box-sizing:border-box; }}
-  body {{ margin:0; font-family:"Bricolage Grotesque",system-ui,sans-serif; background:var(--cotton); color:var(--ink); }}
+  body {{ margin:0; font-family:"Archivo",system-ui,sans-serif; background:var(--cotton); color:var(--ink); }}
   header {{ background:var(--indigo) url("/static/images/adire.svg"); background-size:120px; color:#fff; padding:40px 36px; }}
-  header h1 {{ margin:0; font-size:44px; font-weight:800; font-stretch:80%; letter-spacing:-0.02em; }}
+  header h1 {{ margin:0; font-size:44px; font-weight:800; font-stretch:87.5%; letter-spacing:-0.02em; }}
   header p {{ margin:8px 0 0; max-width:60ch; opacity:.85; }}
   .actions {{ margin-top:18px; display:flex; gap:10px; flex-wrap:wrap; }}
-  .actions a, .actions button {{ font:inherit; font-weight:600; border:0; border-radius:999px; padding:10px 18px; background:var(--palm); color:var(--ink); text-decoration:none; cursor:pointer; }}
+  .actions a, .actions button {{ font:inherit; font-weight:600; border:0; display:inline-flex; align-items:center; border-radius:8px; padding:12px 16px; min-height:44px; background:var(--palm); color:var(--ink); text-decoration:none; cursor:pointer; }}
   .actions a {{ background:rgba(255,255,255,.14); color:#fff; }}
   .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:20px; padding:32px 36px 60px; max-width:1200px; margin:0 auto; }}
-  .qr-card {{ margin:0; background:#fff; border-radius:18px; overflow:hidden; text-align:center; break-inside:avoid; border:1px solid rgba(41,43,48,.12); }}
+  .qr-card {{ margin:0; background:#fff; border-radius:12px; overflow:hidden; text-align:center; break-inside:avoid; border:1px solid rgba(41,43,48,.12); }}
   .qr-band {{ height:18px; background:var(--indigo) url("/static/images/adire.svg"); background-size:60px; }}
   .qr-card img {{ width:78%; display:block; margin:16px auto 4px; }}
   figcaption {{ display:flex; align-items:baseline; justify-content:center; gap:8px; }}
-  figcaption span {{ font-size:15px; }}
-  figcaption strong {{ font-size:40px; font-weight:800; font-stretch:75%; color:var(--indigo); }}
-  .qr-card p {{ font-size:12px; margin:2px 18px 18px; color:#5A5C63; }}
+  figcaption span {{ font-size:16px; }}
+  figcaption strong {{ font-size:44px; font-weight:800; font-stretch:87.5%; color:var(--indigo); }}
+  .qr-card p {{ font-size:13px; margin:2px 18px 18px; color:#5A5C63; }}
   @media print {{ header, .actions {{ display:none; }} body {{ background:#fff; }} .grid {{ padding:0; }} .qr-card {{ border:1px solid #bbb; }} }}
 </style></head>
 <body>
