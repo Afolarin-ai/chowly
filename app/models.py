@@ -183,6 +183,12 @@ class Order(Base):
     order_time = Column(DateTime, default=datetime.utcnow)
     status = Column(Enum(OrderStatus), nullable=False, default=OrderStatus.placed)
     actual_completion_time = Column(DateTime, nullable=True)
+    # Random secret handed to the diner who placed the order (and only to
+    # them, in the POST /api/orders response). Order ids are sequential and
+    # guessable, so guest routes ask for this token as proof of ownership.
+    # Orders placed before the column existed have none: no guest can act on
+    # them, only staff.
+    guest_token = Column(String, nullable=True)
 
     customer = relationship("Customer", back_populates="orders")
     waiter = relationship("Waiter")

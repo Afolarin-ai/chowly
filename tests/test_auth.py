@@ -185,13 +185,16 @@ def test_guest_flow_works_without_signing_in(guest, client):
     assert res.status_code == 200, res.text
     order = res.json()
     oid = order["id"]
+    # The order's token proves it's this diner's; the browser sends it back.
+    mine_only = {"X-Order-Token": order["guest_token"]}
+    listed = f"/api/orders?ids={oid}&tokens={order['guest_token']}"
 
     # ask for service and track it, and track the order
     assert guest.post("/api/service-requests", json={"table_number": 11, "kind": "water"}).status_code == 200
     mine = guest.get("/api/service-requests?table_number=11").json()
     assert [r["kind"] for r in mine] == ["water"]
-    assert guest.get(f"/api/orders?ids={oid}").json()[0]["id"] == oid
-    assert guest.get(f"/api/orders/{oid}").json()["status"] == "placed"
+    assert guest.get(listed).json()[0]["id"] == oid
+    assert guest.get(f"/api/orders/{oid}", headers=mine_only).json()["status"] == "placed"
 
     # staff run it (signed in)
     assert client.post(f"/api/orders/{oid}/assign", json={"waiter_id": 1}).status_code == 200
@@ -201,16 +204,16 @@ def test_guest_flow_works_without_signing_in(guest, client):
     assert client.post(f"/api/orders/{oid}/serve").status_code == 200
 
     # pay, rate, complain
-    paid = guest.post(f"/api/orders/{oid}/pay", json={"payment_method": "card", "tip_amount": 100})
+    paid = guest.post(f"/api/orders/{oid}/pay", json={"payment_method": "card", "tip_amount": 100}, headers=mine_only)
     assert paid.status_code == 200 and paid.json()["status"] == "paid"
-    assert guest.post(f"/api/orders/{oid}/rating", json={"rating_value": 4}).status_code == 200
-    assert guest.post(f"/api/orders/{oid}/complaint", json={"description": "Cold zobo"}).status_code == 200
-    assert guest.get(f"/api/orders?ids={oid}").json()[0]["complaint"]["description"] == "Cold zobo"
+    assert guest.post(f"/api/orders/{oid}/rating", json={"rating_value": 4}, headers=mine_only).status_code == 200
+    assert guest.post(f"/api/orders/{oid}/complaint", json={"description": "Cold zobo"}, headers=mine_only).status_code == 200
+    assert guest.get(listed).json()[0]["complaint"]["description"] == "Cold zobo"
 
 
 def test_guest_can_cancel_without_signing_in(guest, place_order):
     order = place_order()
-    res = guest.post(f"/api/orders/{order['id']}/cancel")
+    res = guest.post(f"/api/orders/{order['id']}/cancel", headers={"X-Order-Token": order["guest_token"]})
     assert res.status_code == 200 and res.json()["status"] == "cancelled"
 
 
@@ -219,18 +222,18 @@ def test_index_page_is_open(guest):
 
 
 def test_guests_never_see_customer_phone_numbers(guest, client):
-    # Order ids are sequential, so a guest could look up someone else's order;
-    # make sure that doesn't hand out contact details.
+    # Guests never need a phone number back, even for their own order.
     res = guest.post("/api/orders", json={
         "table_number": 12,
         "customer": {"first_name": "Has", "last_name": "Phone", "phone_number": "08012345678"},
         "items": [{"menu_item_id": 1, "quantity": 1}],
     })
-    oid = res.json()["id"]
+    oid, token = res.json()["id"], res.json()["guest_token"]
+    mine_only = {"X-Order-Token": token}
     assert res.json()["customer"]["phone_number"] is None
-    assert guest.get(f"/api/orders/{oid}").json()["customer"]["phone_number"] is None
-    assert guest.get(f"/api/orders?ids={oid}").json()[0]["customer"]["phone_number"] is None
-    assert guest.post(f"/api/orders/{oid}/cancel").json()["customer"]["phone_number"] is None
+    assert guest.get(f"/api/orders/{oid}", headers=mine_only).json()["customer"]["phone_number"] is None
+    assert guest.get(f"/api/orders?ids={oid}&tokens={token}").json()[0]["customer"]["phone_number"] is None
+    assert guest.post(f"/api/orders/{oid}/cancel", headers=mine_only).json()["customer"]["phone_number"] is None
 
     # staff still see it
     assert client.get(f"/api/orders/{oid}").json()["customer"]["phone_number"] == "08012345678"

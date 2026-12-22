@@ -196,6 +196,12 @@ class OrderOut(BaseModel):
         from_attributes = True
 
 
+class OrderCreatedOut(OrderOut):
+    """What POST /api/orders returns: the order plus the diner's secret
+    token. No other response carries the token."""
+    guest_token: str
+
+
 class AssignWaiter(BaseModel):
     waiter_id: int
 

@@ -56,7 +56,7 @@ chowly/
 │           ├── adire.svg # the generated adire pattern tile
 │           ├── food/     # dish photography, one file per menu item
 │           └── bg/       # v1 background photos (no longer used by the UI)
-├── tests/                # pytest suite for the API (75 tests, incl. staff sign-in)
+├── tests/                # pytest suite for the API (96 tests, incl. staff sign-in and order tokens)
 ├── requirements.txt
 ├── requirements-dev.txt  # pytest + httpx, for running the tests
 ├── pytest.ini
@@ -631,6 +631,7 @@ All additive. Nothing in the original model was renamed or removed.
 | `Payment.tip_amount`, `Payment.payment_method` now set | Tips are kept apart from `amount` (the bill) so revenue and tips are reported separately |
 | `Complaint.resolution_note`, `resolved_at` | The existing `ComplaintStatus.resolved` is now actually used, with a reply the guest sees |
 | New `ServiceRequest` table | Call a waiter / bill / water / cutlery: table, kind, status (open, acknowledged, resolved), and which waiter took it |
+| `Order.guest_token` | A random secret per order, so a diner can prove an order is theirs without signing in (see "Your own orders" below) |
 
 `app/migrate.py` adds these columns to an existing database on startup
 (SQLAlchemy's `create_all` only creates missing tables, not columns), so
@@ -694,8 +695,8 @@ checks that cookie and answers **401** without it.
 | Open to guests (no sign-in) | Staff only |
 |---|---|
 | The page itself, `GET /api/menu`, `GET /api/recommendations` | `POST /api/menu`, `PATCH /api/menu/{id}`, `POST /api/menu/{id}/toggle-availability` |
-| `POST /api/orders`, `GET /api/orders/{id}`, `GET /api/orders?ids=...` (your own orders) | `GET /api/orders` with no `ids` (every order) |
-| `POST /api/orders/{id}/cancel`, `/pay`, `/rating`, `/complaint` | `POST /api/orders/{id}/assign`, `/items/{item}/prepare`, `/serve` |
+| `POST /api/orders`, and with your order's token: `GET /api/orders/{id}`, `GET /api/orders?ids=...&tokens=...` | `GET /api/orders` with no `ids` (every order) |
+| With your order's token: `POST /api/orders/{id}/cancel`, `/pay`, `/rating`, `/complaint` | `POST /api/orders/{id}/assign`, `/items/{item}/prepare`, `/serve` |
 | `POST /api/service-requests`, `GET /api/service-requests?table_number=N` | `GET /api/service-requests` for every table, `/acknowledge`, `/resolve` |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | `POST /api/complaints/{id}/resolve` |
 | | `GET /api/staff`, `/api/stats/today`, `/api/analytics`, `/api/orders/export.csv` |
@@ -707,17 +708,39 @@ fails if a new route is added without a decision.
 Payment stays open to guests, because paying from your phone is part of
 the guest flow. Staff use the same route from Floor.
 
+### Your own orders
+Order ids are sequential, so an id alone proves nothing. When a diner
+places an order, the response includes a `guest_token`
+(`secrets.token_urlsafe(16)`, stored on the order). It is the only
+response that ever carries it. The browser keeps `{id, token}` in
+localStorage (`chowly_my_orders`) and sends the token back:
+- in the `X-Order-Token` header for `GET /api/orders/{id}` and
+  `POST /api/orders/{id}/cancel`, `/pay`, `/rating`, `/complaint`;
+- as `tokens=a,b,c` next to `ids=1,2,3` (same order) to load "your
+  orders" in one request.
+
+A missing or wrong token gets the same **404 Order not found** as an order
+that doesn't exist, and on the `ids=` list that order is simply left out,
+so guessing ids tells you nothing, not even that the order exists.
+Signed-in staff skip the check and use the same routes from Floor.
+`tests/test_order_tokens.py` covers the guest with and without the token,
+and staff without it.
+
+Orders placed before tokens existed have none, so only staff can see or
+change them. Old browsers that stored bare ids drop them on the next load.
+
 ### Known limits
 - One shared staff password, no individual accounts: the app can't tell
   which staff member signed in (the waiter still picks who they are on
   Floor). There's no limit on sign-in attempts yet, which is why the
   password should be a long passphrase.
-- Guest routes take an order id or table number with no proof that it's
-  yours. Order ids are sequential, so someone could look up, pay for or
-  complain about another table's order by guessing its id. Guests are
-  never sent a customer's phone number, so guessing ids doesn't reveal
-  contact details, but names and order contents are still visible. A
-  random per-order token would close that.
+- A diner's orders live with the token in that browser's localStorage.
+  Clearing site data, or switching to another phone, loses access to
+  them (staff can still see and run them from Floor). Anyone who gets
+  hold of the token (say, by reading the phone) can act on that order.
+- Service requests are still identified by table number only, so anyone
+  can see which requests are open for a table, or ask for water for
+  another table. They carry no names or order details.
 - Payments are pretend.
 - The UI no longer uses the two background photos in `images/bg/`. They
   are kept in the repo in case you want them back.
