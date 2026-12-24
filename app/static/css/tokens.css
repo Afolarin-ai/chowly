@@ -119,11 +119,15 @@
 
   /* Smallest tap target */
   --target: 44px;
+
+  /* Native controls (select menus, scrollbars, autofill) follow the theme */
+  color-scheme: light;
 }
 
 /* Dark theme: "Indigo Night". Ivory text on deep indigo; clay keeps
    its charcoal text; the focus ring turns clay so it shows on indigo. */
 [data-theme="dark"] {
+  color-scheme: dark;
   --color-bg: #0F1830;
   --color-surface: #172243;
   --color-surface-sunk: #121C38;

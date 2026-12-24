@@ -32,6 +32,9 @@ Then, in another terminal:
 | `node qa/audit.js --compare qa/baseline/audit.json` | Sideways scroll, touch targets under 44px, text under 13px and text contrast, compared with the baseline |
 | `node qa/flow.js` | The whole order flow: order with a note, waiter request, pick up, record who cooked each item, serve, pay with tip and split, rate, complain, manager reply, order again, add a dish |
 | `node qa/flow.js --phone` | The same flow on a 390x844 touch screen, opening the order drawer from the order bar the way a guest would |
+| `node qa/flow.js --dark` | The flow in the Indigo Night theme. Combine with `--phone` |
+| `node qa/flow.js --axe` | Also runs axe-core where only a real order gets: the Floor's prep rows, the pay dialog, the rating and complaint forms |
+| `node qa/a11y.js` | axe-core (WCAG 2.2 A and AA, plus best practice) on every view at phone and desktop widths, in both themes, with the order drawer, the dish dialog and the dish editor open |
 | `python -m pytest` | The API tests |
 
 Run screenshots and audits before `flow.js`, because the flow adds orders to

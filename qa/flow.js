@@ -1,6 +1,11 @@
 // End-to-end order flow across Guest, Floor and Manager.
 //
-//   node qa/flow.js [--shots qa/out/flow] [--phone]
+//   node qa/flow.js [--shots qa/out/flow] [--phone] [--dark] [--axe]
+//
+// --dark runs it in the Indigo Night theme.
+// --axe runs axe-core at the states only a real order reaches (the Floor's
+// prep rows, the pay dialog, the rating and complaint forms) and fails the
+// run on any problem.
 //
 // --phone runs the whole flow on a 390x844 touch screen, where the order
 // panel is a drawer that has to be opened from the order bar.
@@ -9,10 +14,20 @@
 // a fresh demo server (qa/serve-demo.sh): it expects the seeded menu and staff.
 const fs = require('fs');
 const { chromium } = require('playwright');
-const { appUrl, arg, flag, watchErrors } = require('./lib');
+const { appUrl, arg, flag, watchErrors, axeCheck } = require('./lib');
 
 const shots = arg('shots', null);
 const phone = flag('phone');
+const axe = flag('axe');
+const dark = flag('dark');
+const axeProblems = [];
+const axeAt = async (page, label) => {
+  if (!axe) return;
+  await page.waitForTimeout(500); // let toasts and dialogs finish fading in, so colours are measured at rest
+  const found = await axeCheck(page);
+  for (const v of found) axeProblems.push(`${label}: ${v.impact} ${v.rule}: ${v.help}\n    ${v.targets.join('\n    ')}`);
+  console.log(found.length ? `AXE  ${label}: ${found.length} problem(s)` : `AXE  ${label}: clean`);
+};
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const snap = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
 
@@ -22,6 +37,7 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   const ctx = await browser.newContext(phone
     ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }
     : { viewport: { width: 1440, height: 900 } });
+  if (dark) await ctx.addInitScript(() => localStorage.setItem('chowly_theme', 'dark'));
   const guest = await ctx.newPage();
   const floor = await ctx.newPage();
   watchErrors(guest, 'guest', errors);
@@ -88,6 +104,7 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   await floor.waitForSelector(`[data-action=prepared][data-order="${orderId}"]`);
   const count = (await floor.$$(`[data-action=prepared][data-order="${orderId}"]`)).length;
   step(`picked up; ${count} prep rows`);
+  await axeAt(floor, 'floor with prep rows');
   for (let i = 0; i < count; i++) {
     const btn = await floor.$(`[data-action=prepared][data-order="${orderId}"]`);
     const item = await btn.getAttribute('data-item');
@@ -111,17 +128,20 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   await guest.click('[data-action=pay-split][data-delta="1"]');
   step('pay modal: ' + (await guest.textContent('#bill-lines')).split(/\s+/).join(' ').trim());
   await snap(guest, 'pay-modal');
+  await axeAt(guest, 'pay dialog');
   await guest.click('#pay-confirm');
   await guest.waitForSelector('details[data-toggle=past]');
   await guest.click('details[data-toggle=past] summary');
   const sel = `.ticket[aria-label="Order ${orderId}"]`;
   step('paid: ' + (await guest.textContent(`${sel} .ticket-paid-line`)).trim());
+  await axeAt(guest, 'guest tracking with rating form');
   await guest.click(`${sel} [data-action=star][data-value="4"]`);
   await guest.fill(`textarea[data-draft=comment][data-order="${orderId}"]`, 'Lovely');
   await guest.click(`[data-action=rate][data-order="${orderId}"]`);
   await guest.waitForSelector(`${sel} .ticket-note--rating`);
   step('rated');
   await guest.click(`[data-action=open-complaint][data-order="${orderId}"]`);
+  await axeAt(guest, 'guest complaint form');
   await guest.fill(`textarea[data-draft=complaint][data-order="${orderId}"]`, 'Zobo was warm');
   await guest.click(`[data-action=complain][data-order="${orderId}"]`);
   await guest.waitForSelector(`${sel} .ticket-note--complaint`);
@@ -158,6 +178,7 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   step('guest menu shows the new dish');
 
   await browser.close();
+  if (axeProblems.length) { console.error('AXE PROBLEMS:\n' + axeProblems.join('\n')); process.exit(1); }
   if (errors.length) { console.error('PAGE ERRORS:\n' + errors.join('\n')); process.exit(1); }
   console.log('Flow passed with no page errors');
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

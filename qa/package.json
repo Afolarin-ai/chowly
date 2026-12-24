@@ -5,9 +5,11 @@
   "scripts": {
     "screens": "node screens.js",
     "audit": "node audit.js --compare baseline/audit.json",
-    "flow": "node flow.js"
+    "flow": "node flow.js --axe",
+    "a11y": "node a11y.js"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "playwright": "1.63.0"
   }
 }

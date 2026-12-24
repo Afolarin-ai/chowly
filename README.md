@@ -624,7 +624,14 @@ cloth:
   small text readable: clay `#A9512D`, green `#566B5A`, ochre `#7A5C17`
   and brick `#9C3B2E` for anything that needs care. Components use role
   tokens (`--color-action`, `--color-danger`, ...), never raw colours.
-  Dark mode is "Indigo Night": ivory text on deep indigo.
+  Dark mode is "Indigo Night": ivory text on deep indigo. Every token,
+  with its light and dark value and what it's for, is listed in
+  [`docs/design-tokens.md`](docs/design-tokens.md).
+- **Clay marks the one decisive action:** sending the order, the phone
+  order bar, the confirm button in a dialog, and each Floor ticket's next
+  step. Add buttons are indigo. Ticket stubs show status: ochre for new,
+  indigo for cooking, green for served, stone once done. "Running late"
+  is brick text, never a stub colour.
 - Earlier palettes (a dark navy, then a bright blue with kola orange)
   were replaced; see the git history.
 - **Type:** one family, Archivo (it has the naira sign, tabular figures
@@ -643,11 +650,22 @@ cloth:
   each ticket stub. One patterned area per screen.
 - Kept from v1 on purpose: real dish photography, ticket cards, the
   kitchen rail, and dark mode (its own colours, not an inversion).
+- **On a phone**, the guest welcome band shrinks so the first dish shows
+  on the first screen; the order opens as a bottom sheet from a single
+  "View order" bar, and dialogs rise from the bottom edge. Skeleton cards
+  stand in for the menu while it loads. On tablets and phones the
+  Manager's menu table becomes one card per dish.
 - Chart colours were checked for colour-blind separation and contrast in
   both themes.
+- **Themes and print:** the app starts in the device's theme and follows
+  it until someone picks one with the button. Native controls switch
+  with it. The kitchen ticket and receipt always print black on white.
 - Accessibility: keyboard focus is always visible, dialogs trap focus
   and close with Escape, reduced-motion is respected, and there's a
-  skip link.
+  skip link. Rating stars, status colours and chart marks all clear 3:1;
+  all text clears 4.5:1. The checks in `qa/` (contrast, tap targets,
+  text size, sideways scroll, and axe-core for WCAG 2.2 AA) run clean on
+  every view, at 360 to 1280px, in both themes.
 - Every click is handled in one place (`data-action`), and each part of
   a view re-renders on its own. That structurally fixes the v1 class of
   bug where the background refresh wiped half-typed ratings and

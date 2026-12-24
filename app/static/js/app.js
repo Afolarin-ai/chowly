@@ -276,6 +276,15 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
   syncThemeButton();
 });
 
+// Until someone picks a theme with the button, follow the device's setting,
+// including when it changes while the page is open (an evening switch).
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+  if (localStorage.getItem("chowly_theme")) return;
+  if (e.matches) document.documentElement.dataset.theme = "dark";
+  else delete document.documentElement.dataset.theme;
+  syncThemeButton();
+});
+
 function setRole(role, { fromHash = false } = {}) {
   if (!ROLES.includes(role)) role = "guest";
   state.role = role;
@@ -1242,7 +1251,7 @@ function renderFloor() {
 
       ${
         shown.length
-          ? `<div class="rail"><div class="ticket-list">${shown.map((o) => floorTicketHtml(o)).join("")}</div></div>
+          ? `<h2 class="visually-hidden">Orders</h2><div class="rail"><div class="ticket-list">${shown.map((o) => floorTicketHtml(o)).join("")}</div></div>
              ${shown.length > 3 ? `<p class="rail-hint">Oldest on the left. Scroll the rail sideways to see all ${shown.length}.</p>` : ""}`
           : `<div class="empty" style="margin-top:24px"><strong>${emptyMsg[0]}</strong>${emptyMsg[1]}</div>`
       }
@@ -1253,7 +1262,7 @@ function renderFloor() {
           ${state.menu
             .map((m) => {
               const out = m.availability_status === "sold_out";
-              return `<span class="avail-chip${out ? " is-out" : ""}">${esc(m.item_name)}<button type="button" data-action="toggle-avail" data-id="${m.id}">${out ? "Back on" : "Sold out"}</button></span>`;
+              return `<span class="avail-chip${out ? " is-out" : ""}">${esc(m.item_name)}<button type="button" data-action="toggle-avail" data-id="${m.id}">${out ? "Back on" : "Sold out"}<span class="visually-hidden">: ${esc(m.item_name)}</span></button></span>`;
             })
             .join("")}
         </div>`)}
@@ -1647,8 +1656,8 @@ function menuEditorHtml() {
           <td role="cell" class="num-col" data-label="Prep">${m.prep_time_minutes} min${learnedHtml(m)}</td>
           <td role="cell" class="num-col" data-label="Sold, 30 days">${m.orders_30d}</td>
           <td role="cell" class="cell-tags"><div class="dish-tags">${tagsHtml(m, false) || '<span class="order-hint">None</span>'}</div></td>
-          <td role="cell" class="cell-status"><button type="button" class="btn btn-quiet btn-small" data-action="toggle-avail" data-id="${m.id}" aria-label="${out ? `Put ${esc(m.item_name)} back on` : `Mark ${esc(m.item_name)} sold out`}">${out ? "Sold out" : "On the menu"}</button></td>
-          <td role="cell" class="cell-edit"><button type="button" class="btn btn-quiet btn-small" data-action="dish-edit" data-id="${m.id}">${ICON.edit}Edit</button></td>
+          <td role="cell" class="cell-status"><button type="button" class="btn btn-quiet btn-small" data-action="toggle-avail" data-id="${m.id}">${out ? "Sold out" : "On the menu"}<span class="visually-hidden">: ${esc(m.item_name)}. ${out ? "Tap to put it back on" : "Tap to mark it sold out"}</span></button></td>
+          <td role="cell" class="cell-edit"><button type="button" class="btn btn-quiet btn-small" data-action="dish-edit" data-id="${m.id}">${ICON.edit}Edit<span class="visually-hidden"> ${esc(m.item_name)}</span></button></td>
         </tr>`;
       })
       .join("")}</tbody>

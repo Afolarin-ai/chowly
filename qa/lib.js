@@ -51,4 +51,21 @@ function watchErrors(page, label, errors) {
 
 const outDir = (...parts) => path.join(__dirname, ...parts);
 
-module.exports = { BASE, APP_PATH, WIDTHS, THEMES, VIEWS, appUrl, arg, flag, newThemedContext, watchErrors, outDir };
+// Run axe-core (WCAG 2.2 A and AA, plus best practice) on the page as it is
+// now. Returns a list of { rule, impact, help, targets } for each problem.
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+async function axeCheck(page) {
+  if (!(await page.evaluate(() => !!window.axe))) {
+    await page.addScriptTag({ path: require.resolve('axe-core') });
+  }
+  const res = await page.evaluate((tags) => window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }), AXE_TAGS);
+  return res.violations.map((v) => ({
+    rule: v.id,
+    impact: v.impact,
+    help: v.help,
+    targets: v.nodes.map((n) => n.target.join(' ')).slice(0, 6),
+    count: v.nodes.length,
+  }));
+}
+
+module.exports = { BASE, APP_PATH, WIDTHS, THEMES, VIEWS, appUrl, arg, flag, newThemedContext, watchErrors, outDir, axeCheck };

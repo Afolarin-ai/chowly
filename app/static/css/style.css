@@ -1221,7 +1221,7 @@ img { max-width: 100%; display: block; }
   background: var(--paper-sunk);
 }
 .prep-row-name { font-weight: 600; line-height: 1.25; }
-.prep-row-name small { display: block; font-weight: 500; font-size: var(--fs-label); color: var(--palm-ink); font-style: italic; }
+.prep-row-name small { display: block; font-weight: 500; font-size: var(--fs-label); color: var(--ink-soft); font-style: italic; }
 .prep-controls { display: flex; gap: var(--s-1); }
 .prep-controls .select { min-height: var(--target); padding: var(--s-1) var(--s-2); flex: 1; min-width: 0; }
 .prep-row.is-done { grid-template-columns: minmax(0, 1fr) auto; }
@@ -1569,16 +1569,21 @@ img { max-width: 100%; display: block; }
    ===================================================================== */
 #print-area { display: none; }
 
+/* The kitchen ticket and receipt print black on white in either theme,
+   in Archivo with tabular figures, sized for an 80mm slip. */
 @media print {
+  @page { margin: 8mm; }
+  html, body { background: #FFFFFF !important; color: #000000 !important; color-scheme: light; }
   body > *:not(#print-area) { display: none !important; }
-  #print-area { display: block; font-family: "Courier New", monospace; color: #000; }
-  .print-ticket { max-width: 320px; margin: 0 auto; font-size: var(--fs-label); }
-  .print-ticket h2 { font-size: var(--fs-item); margin: var(--s-1) 0 var(--s-1); }
+  #print-area { display: block; font-family: var(--font-sans); font-variant-numeric: tabular-nums; color: #000000; background: #FFFFFF; }
+  #print-area * { color: #000000 !important; background: transparent !important; box-shadow: none !important; }
+  .print-ticket { max-width: 320px; margin: 0 auto; font-size: var(--fs-small); line-height: 1.35; }
+  .print-ticket h2 { font-size: var(--fs-item); font-weight: 800; margin: var(--s-1) 0 var(--s-1); }
   .print-ticket table { width: 100%; border-collapse: collapse; margin: var(--s-2) 0; }
   .print-ticket td { padding: 3px 0; vertical-align: top; }
   .print-ticket .print-note { font-style: italic; padding-left: var(--s-3); }
-  .print-total { border-top: 1px dashed #000; padding-top: var(--s-1); font-weight: bold; }
-  .print-tag { font-weight: bold; letter-spacing: .1em; }
+  .print-total { border-top: 1px dashed #000000; padding-top: var(--s-1); font-weight: 800; }
+  .print-tag { font-weight: 800; letter-spacing: .1em; }
 }
 
 /* =====================================================================
@@ -1692,7 +1697,8 @@ img { max-width: 100%; display: block; }
 @media (max-width: 400px) {
   .field-pair { grid-template-columns: minmax(0, 1fr); }
   .role-btn { padding: var(--s-2) var(--s-2); font-size: var(--fs-label); }
-  .brand-mark { display: none; }
+  /* hidden from sight only, so the logo link is still called "Chowly" */
+  .brand-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
