@@ -1,0 +1,1410 @@
+{
+ "generated": "2026-12-13T23:44:52.338Z",
+ "base": "http://localhost:8765",
+ "rules": {
+  "minTarget": 44,
+  "minText": 13,
+  "contrast": "WCAG 2.1 AA"
+ },
+ "totals": {
+  "overflow": 2,
+  "targets": 572,
+  "text": 696,
+  "contrast": 156,
+  "unmeasured": 384
+ },
+ "results": [
+  {
+   "view": "guest",
+   "width": 360,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "107x40"
+    },
+    {
+     "element": "button.filter-chip",
+     "count": 3,
+     "size": "85x36"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 2,
+     "size": "38x38"
+    },
+    {
+     "element": "button.add-btn",
+     "count": 2,
+     "size": "43x44"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    }
+   ],
+   "smallText": {
+    "12.5": 15
+   },
+   "contrast": {
+    "checked": 62,
+    "unmeasured": 10,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 5,
+      "sample": "Vegetarian"
+     }
+    ]
+   }
+  },
+  {
+   "view": "floor",
+   "width": 360,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 25,
+     "size": "105x34"
+    },
+    {
+     "element": "button",
+     "count": 15,
+     "size": "123x40"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "select.select",
+     "count": 3,
+     "size": "126x38"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "38x38"
+    }
+   ],
+   "smallText": {
+    "12": 19,
+    "12.5": 5
+   },
+   "contrast": {
+    "checked": 330,
+    "unmeasured": 38,
+    "failures": [
+     {
+      "element": "dt",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 4,
+      "sample": "Taken today"
+     },
+     {
+      "element": "p.rail-hint",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 1,
+      "sample": "Oldest on the left. Scroll the rail side"
+     },
+     {
+      "element": "span",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 2,
+      "sample": "Everything available"
+     }
+    ]
+   }
+  },
+  {
+   "view": "manager",
+   "width": 360,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 23,
+     "size": "110x36"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "75x40"
+    },
+    {
+     "element": "a.btn",
+     "count": 2,
+     "size": "212x36"
+    },
+    {
+     "element": "summary.feedback-toggle",
+     "count": 2,
+     "size": "129x21"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "38x38"
+    }
+   ],
+   "smallText": {
+    "12": 26,
+    "12.5": 22
+   },
+   "contrast": {
+    "checked": 308,
+    "unmeasured": 0,
+    "failures": [
+     {
+      "element": "div.ticket-note",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 4,
+      "sample": "The bar was short-handed tonight. Your n"
+     },
+     {
+      "element": "strong",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 4,
+      "sample": "Resolved:"
+     },
+     {
+      "element": "span.tag",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 5,
+      "sample": "Vegetarian"
+     },
+     {
+      "element": "small",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 7,
+      "sample": "90 paid bills"
+     }
+    ]
+   }
+  },
+  {
+   "view": "guest",
+   "width": 390,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "107x40"
+    },
+    {
+     "element": "button.filter-chip",
+     "count": 3,
+     "size": "85x36"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 2,
+     "size": "38x38"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    }
+   ],
+   "smallText": {
+    "12.5": 15
+   },
+   "contrast": {
+    "checked": 62,
+    "unmeasured": 10,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 5,
+      "sample": "Vegetarian"
+     }
+    ]
+   }
+  },
+  {
+   "view": "floor",
+   "width": 390,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 25,
+     "size": "105x34"
+    },
+    {
+     "element": "button",
+     "count": 15,
+     "size": "123x40"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "select.select",
+     "count": 3,
+     "size": "152x38"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "38x38"
+    }
+   ],
+   "smallText": {
+    "12": 19,
+    "12.5": 5
+   },
+   "contrast": {
+    "checked": 330,
+    "unmeasured": 38,
+    "failures": [
+     {
+      "element": "dt",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 4,
+      "sample": "Taken today"
+     },
+     {
+      "element": "p.rail-hint",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 1,
+      "sample": "Oldest on the left. Scroll the rail side"
+     },
+     {
+      "element": "span",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 2,
+      "sample": "Everything available"
+     }
+    ]
+   }
+  },
+  {
+   "view": "manager",
+   "width": 390,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 23,
+     "size": "110x36"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "75x40"
+    },
+    {
+     "element": "a.btn",
+     "count": 2,
+     "size": "212x36"
+    },
+    {
+     "element": "summary.feedback-toggle",
+     "count": 2,
+     "size": "129x21"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "38x38"
+    }
+   ],
+   "smallText": {
+    "12": 26,
+    "12.5": 22
+   },
+   "contrast": {
+    "checked": 308,
+    "unmeasured": 0,
+    "failures": [
+     {
+      "element": "div.ticket-note",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 4,
+      "sample": "The bar was short-handed tonight. Your n"
+     },
+     {
+      "element": "strong",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 4,
+      "sample": "Resolved:"
+     },
+     {
+      "element": "span.tag",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 5,
+      "sample": "Vegetarian"
+     },
+     {
+      "element": "small",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 7,
+      "sample": "90 paid bills"
+     }
+    ]
+   }
+  },
+  {
+   "view": "guest",
+   "width": 768,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "74x39"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "107x40"
+    },
+    {
+     "element": "button.filter-chip",
+     "count": 3,
+     "size": "85x36"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 2,
+     "size": "42x42"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "240x44"
+    }
+   ],
+   "smallText": {
+    "12.5": 15
+   },
+   "contrast": {
+    "checked": 74,
+    "unmeasured": 10,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 5,
+      "sample": "Vegetarian"
+     }
+    ]
+   }
+  },
+  {
+   "view": "floor",
+   "width": 768,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 25,
+     "size": "105x34"
+    },
+    {
+     "element": "button",
+     "count": 15,
+     "size": "123x40"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "74x39"
+    },
+    {
+     "element": "select.select",
+     "count": 3,
+     "size": "165x38"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "240x44"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "42x42"
+    }
+   ],
+   "smallText": {
+    "12": 19,
+    "12.5": 5
+   },
+   "contrast": {
+    "checked": 332,
+    "unmeasured": 38,
+    "failures": [
+     {
+      "element": "dt",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 4,
+      "sample": "Taken today"
+     },
+     {
+      "element": "p.rail-hint",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 1,
+      "sample": "Oldest on the left. Scroll the rail side"
+     },
+     {
+      "element": "span",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 2,
+      "sample": "Everything available"
+     }
+    ]
+   }
+  },
+  {
+   "view": "manager",
+   "width": 768,
+   "theme": "light",
+   "overflowPx": 9,
+   "overflowElements": [
+    "span.visually-hidden right edge 777px"
+   ],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 22,
+     "size": "110x36"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "74x39"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "75x40"
+    },
+    {
+     "element": "a.btn",
+     "count": 2,
+     "size": "212x36"
+    },
+    {
+     "element": "summary.feedback-toggle",
+     "count": 2,
+     "size": "129x21"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "240x44"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "42x42"
+    }
+   ],
+   "smallText": {
+    "12": 26,
+    "12.5": 22
+   },
+   "contrast": {
+    "checked": 310,
+    "unmeasured": 0,
+    "failures": [
+     {
+      "element": "div.ticket-note",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 4,
+      "sample": "The bar was short-handed tonight. Your n"
+     },
+     {
+      "element": "strong",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 4,
+      "sample": "Resolved:"
+     },
+     {
+      "element": "span.tag",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 5,
+      "sample": "Vegetarian"
+     },
+     {
+      "element": "small",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 7,
+      "sample": "90 paid bills"
+     }
+    ]
+   }
+  },
+  {
+   "view": "guest",
+   "width": 1280,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [],
+   "smallText": {
+    "12.5": 15
+   },
+   "contrast": {
+    "checked": 74,
+    "unmeasured": 10,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 5,
+      "sample": "Vegetarian"
+     }
+    ]
+   }
+  },
+  {
+   "view": "floor",
+   "width": 1280,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [],
+   "smallText": {
+    "12": 19,
+    "12.5": 5
+   },
+   "contrast": {
+    "checked": 332,
+    "unmeasured": 38,
+    "failures": [
+     {
+      "element": "dt",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 4,
+      "sample": "Taken today"
+     },
+     {
+      "element": "p.rail-hint",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 1,
+      "sample": "Oldest on the left. Scroll the rail side"
+     },
+     {
+      "element": "span",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 2,
+      "sample": "Everything available"
+     }
+    ]
+   }
+  },
+  {
+   "view": "manager",
+   "width": 1280,
+   "theme": "light",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [],
+   "smallText": {
+    "12": 26,
+    "12.5": 22
+   },
+   "contrast": {
+    "checked": 310,
+    "unmeasured": 0,
+    "failures": [
+     {
+      "element": "div.ticket-note",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 4,
+      "sample": "The bar was short-handed tonight. Your n"
+     },
+     {
+      "element": "strong",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 4,
+      "sample": "Resolved:"
+     },
+     {
+      "element": "span.tag",
+      "fg": "#1A7F4E",
+      "bg": "#E0F3E9",
+      "ratio": 4.34,
+      "need": 4.5,
+      "count": 5,
+      "sample": "Vegetarian"
+     },
+     {
+      "element": "small",
+      "fg": "#65709A",
+      "bg": "#F2F5FB",
+      "ratio": 4.43,
+      "need": 4.5,
+      "count": 7,
+      "sample": "90 paid bills"
+     }
+    ]
+   }
+  },
+  {
+   "view": "guest",
+   "width": 360,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "107x40"
+    },
+    {
+     "element": "button.filter-chip",
+     "count": 3,
+     "size": "85x36"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 2,
+     "size": "38x38"
+    },
+    {
+     "element": "button.add-btn",
+     "count": 2,
+     "size": "43x44"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    }
+   ],
+   "smallText": {
+    "12.5": 15
+   },
+   "contrast": {
+    "checked": 62,
+    "unmeasured": 10,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 3,
+      "sample": "House favourite"
+     }
+    ]
+   }
+  },
+  {
+   "view": "floor",
+   "width": 360,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 25,
+     "size": "105x34"
+    },
+    {
+     "element": "button",
+     "count": 15,
+     "size": "123x40"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "select.select",
+     "count": 3,
+     "size": "126x38"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "38x38"
+    }
+   ],
+   "smallText": {
+    "12": 19,
+    "12.5": 5
+   },
+   "contrast": {
+    "checked": 330,
+    "unmeasured": 38,
+    "failures": [
+     {
+      "element": "span.status-pill",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 1,
+      "sample": "Amaka has it"
+     }
+    ]
+   }
+  },
+  {
+   "view": "manager",
+   "width": 360,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 23,
+     "size": "110x36"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "75x40"
+    },
+    {
+     "element": "a.btn",
+     "count": 2,
+     "size": "212x36"
+    },
+    {
+     "element": "summary.feedback-toggle",
+     "count": 2,
+     "size": "129x21"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "38x38"
+    }
+   ],
+   "smallText": {
+    "12": 26,
+    "12.5": 22
+   },
+   "contrast": {
+    "checked": 308,
+    "unmeasured": 0,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 3,
+      "sample": "House favourite"
+     }
+    ]
+   }
+  },
+  {
+   "view": "guest",
+   "width": 390,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "107x40"
+    },
+    {
+     "element": "button.filter-chip",
+     "count": 3,
+     "size": "85x36"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 2,
+     "size": "38x38"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    }
+   ],
+   "smallText": {
+    "12.5": 15
+   },
+   "contrast": {
+    "checked": 62,
+    "unmeasured": 10,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 3,
+      "sample": "House favourite"
+     }
+    ]
+   }
+  },
+  {
+   "view": "floor",
+   "width": 390,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 25,
+     "size": "105x34"
+    },
+    {
+     "element": "button",
+     "count": 15,
+     "size": "123x40"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "select.select",
+     "count": 3,
+     "size": "152x38"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "38x38"
+    }
+   ],
+   "smallText": {
+    "12": 19,
+    "12.5": 5
+   },
+   "contrast": {
+    "checked": 330,
+    "unmeasured": 38,
+    "failures": [
+     {
+      "element": "span.status-pill",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 1,
+      "sample": "Amaka has it"
+     }
+    ]
+   }
+  },
+  {
+   "view": "manager",
+   "width": 390,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 23,
+     "size": "110x36"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "55x34"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "75x40"
+    },
+    {
+     "element": "a.btn",
+     "count": 2,
+     "size": "212x36"
+    },
+    {
+     "element": "summary.feedback-toggle",
+     "count": 2,
+     "size": "129x21"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "44x32"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "38x38"
+    }
+   ],
+   "smallText": {
+    "12": 26,
+    "12.5": 22
+   },
+   "contrast": {
+    "checked": 308,
+    "unmeasured": 0,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 3,
+      "sample": "House favourite"
+     }
+    ]
+   }
+  },
+  {
+   "view": "guest",
+   "width": 768,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "74x39"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "107x40"
+    },
+    {
+     "element": "button.filter-chip",
+     "count": 3,
+     "size": "85x36"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 2,
+     "size": "42x42"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "240x44"
+    }
+   ],
+   "smallText": {
+    "12.5": 15
+   },
+   "contrast": {
+    "checked": 74,
+    "unmeasured": 10,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 3,
+      "sample": "House favourite"
+     }
+    ]
+   }
+  },
+  {
+   "view": "floor",
+   "width": 768,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 25,
+     "size": "105x34"
+    },
+    {
+     "element": "button",
+     "count": 15,
+     "size": "123x40"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "74x39"
+    },
+    {
+     "element": "select.select",
+     "count": 3,
+     "size": "165x38"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "240x44"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "42x42"
+    }
+   ],
+   "smallText": {
+    "12": 19,
+    "12.5": 5
+   },
+   "contrast": {
+    "checked": 332,
+    "unmeasured": 38,
+    "failures": [
+     {
+      "element": "span.status-pill",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 1,
+      "sample": "Amaka has it"
+     }
+    ]
+   }
+  },
+  {
+   "view": "manager",
+   "width": 768,
+   "theme": "dark",
+   "overflowPx": 9,
+   "overflowElements": [
+    "span.visually-hidden right edge 777px"
+   ],
+   "smallTargets": [
+    {
+     "element": "button.btn",
+     "count": 22,
+     "size": "110x36"
+    },
+    {
+     "element": "button.role-btn",
+     "count": 3,
+     "size": "74x39"
+    },
+    {
+     "element": "button",
+     "count": 3,
+     "size": "75x40"
+    },
+    {
+     "element": "a.btn",
+     "count": 2,
+     "size": "212x36"
+    },
+    {
+     "element": "summary.feedback-toggle",
+     "count": 2,
+     "size": "129x21"
+    },
+    {
+     "element": "a.brand",
+     "count": 1,
+     "size": "240x44"
+    },
+    {
+     "element": "button.icon-btn",
+     "count": 1,
+     "size": "42x42"
+    }
+   ],
+   "smallText": {
+    "12": 26,
+    "12.5": 22
+   },
+   "contrast": {
+    "checked": 310,
+    "unmeasured": 0,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 3,
+      "sample": "House favourite"
+     }
+    ]
+   }
+  },
+  {
+   "view": "guest",
+   "width": 1280,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [],
+   "smallText": {
+    "12.5": 15
+   },
+   "contrast": {
+    "checked": 74,
+    "unmeasured": 10,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 3,
+      "sample": "House favourite"
+     }
+    ]
+   }
+  },
+  {
+   "view": "floor",
+   "width": 1280,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [],
+   "smallText": {
+    "12": 19,
+    "12.5": 5
+   },
+   "contrast": {
+    "checked": 332,
+    "unmeasured": 38,
+    "failures": [
+     {
+      "element": "span.status-pill",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 1,
+      "sample": "Amaka has it"
+     }
+    ]
+   }
+  },
+  {
+   "view": "manager",
+   "width": 1280,
+   "theme": "dark",
+   "overflowPx": 0,
+   "overflowElements": [],
+   "smallTargets": [],
+   "smallText": {
+    "12": 26,
+    "12.5": 22
+   },
+   "contrast": {
+    "checked": 310,
+    "unmeasured": 0,
+    "failures": [
+     {
+      "element": "span.tag",
+      "fg": "#6E8CF0",
+      "bg": "#21306B",
+      "ratio": 3.91,
+      "need": 4.5,
+      "count": 3,
+      "sample": "House favourite"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -5,6 +5,13 @@ their table, waiters pick up orders and record which chef or bartender
 prepared each item, and every order carries its own waiting time, rating,
 complaint, and payment record.
 
+Version 2 adds a manager view with analytics, a menu editor and a
+complaints inbox, service requests from the table, notes on dishes,
+tipping and bill splitting, and three small data-driven features:
+wait times learned from real prep history, "goes well with" suggestions,
+and popularity badges. It also has a new visual identity. See
+[Section 7](#7-version-2-the-makeover).
+
 **Live app:** https://chowly-9hem.onrender.com/
 **Repository:** https://github.com/Afolarin-ai/chowly
 
@@ -33,18 +40,26 @@ chowly/
 ├── app/
 │   ├── __init__.py       # makes `app` a Python package
 │   ├── main.py           # FastAPI app + all API routes
+│   ├── auth.py           # staff sign-in: password check, signed session cookie
 │   ├── models.py         # SQLAlchemy tables
 │   ├── schemas.py        # Pydantic request/response models
 │   ├── seed.py           # loads restaurant, menu, and staff on startup
+│   ├── migrate.py        # adds new columns to an existing database on boot
+│   ├── insights.py       # learned wait times, suggestions, analytics
+│   ├── demo.py           # `python -m app.demo`: realistic history for demos
 │   ├── database.py       # engine/session setup, SQLite<->Postgres switch
 │   └── static/           # the entire frontend
 │       ├── index.html
 │       ├── css/style.css
 │       ├── js/app.js
 │       └── images/
+│           ├── adire.svg # the generated adire pattern tile
 │           ├── food/     # dish photography, one file per menu item
-│           └── bg/       # kitchen + dining-room background photos
+│           └── bg/       # v1 background photos (no longer used by the UI)
+├── tests/                # pytest suite for the API (84 tests, incl. staff sign-in and order tokens)
 ├── requirements.txt
+├── requirements-dev.txt  # pytest + httpx, for running the tests
+├── pytest.ini
 ├── render.yaml
 └── .gitignore
 ```
@@ -105,8 +120,9 @@ per order.
 ### Deployment
 Render (web service) reads `render.yaml` and builds directly from the
 GitHub repository; Neon provides a managed Postgres database via a
-`DATABASE_URL` environment variable. Full step-by-step deployment
-instructions are in Section 6 of this document.
+`DATABASE_URL` environment variable. Staff sign in to the Floor and
+Manager views with the `STAFF_PASSWORD` environment variable. Full
+step-by-step deployment instructions are in Section 6 of this document.
 
 ---
 
@@ -173,6 +189,13 @@ design over speed.
    suya platter specifically, that crop had kept only about half the
    photo's height. Reprocessed every dish photo from the original
    uploads at a 4:5 portrait ratio matching how they were actually shot.
+10. I asked for a makeover with more functionality and more features.
+    This became version 2, described in full in Section 7: a third
+    Manager view, service requests, item notes, tipping and splitting,
+    a menu editor, complaint replies, CSV export, learned wait times and
+    "goes well with" suggestions, a new adire-indigo visual identity,
+    an additive database migration so the live Postgres data carries
+    over, and the project's first automated test suite.
 
 ### What I accepted
 - The overall architecture (single FastAPI service serving both API and
@@ -251,6 +274,10 @@ design over speed.
 ---
 
 ## 3. The Specific Behaviour of the Application
+
+*This section and Section 4 describe the original (v1) build. Everything
+here still works in version 2, though some button labels have changed.
+The v2 additions are in Section 7.*
 
 ### Menu browsing
 A customer opens the app and lands on the Customer tab by default. Food
@@ -361,39 +388,63 @@ design itself was called out as something worth investing in.
 
 ## 5. How to Use It (Walkthrough)
 
-1. Open the live link. You land on the Customer view.
-2. There's a sun/moon icon at the top right — click it to switch
-   between light and dark mode. Your choice is remembered on future
-   visits.
-3. Enter your name and a table number (any number — there's no real
-   table registry).
-4. Use the + / − buttons on any menu item to build an order. A bar
-   appears at the bottom showing your item count and total.
-5. Press Place Order. Your order appears under "Your orders" with a
-   status of Placed and an estimated waiting time.
-6. Click Waiter at the top right to switch roles (no login — this is a
-   simple view switch, as the assignment allows).
-7. Pick your name from "You are." Your new order appears at the top.
-8. Press Assign to Me. A checklist appears — one row per item.
-9. For each row, pick the chef (food items) or bartender (drink items)
-   who prepared it, and press Record.
-10. Once every row is checked off, press Mark Served.
-11. Switch back to Customer — your ticket now shows Served, a Pay
-    (Pretend) button, a star-rating form, and a complaint form. Use
-    either, both, or neither.
-12. Pressing Pay (Pretend) marks the order paid and moves it out of the
-    waiter's active list into Settled Tonight.
-13. Any ticket has a Print button (kitchen ticket before payment,
-    receipt after) that opens your browser's print dialog with a
-    clean, minimal version of the ticket.
-14. While an order is still just placed, or assigned but untouched, its
-    ticket also shows a Cancel Order button — the button disappears
-    once prep has begun.
-15. On the Floor screen, waiters can mark a dish sold out under Menu
-    Availability (it disappears from the customer menu within a few
-    seconds), see today's revenue/orders/top-seller/rating, and open a
-    printable sheet of table QR codes — each one deep-links back to the
-    ordering page with that table pre-filled.
+Tip: open two browser windows side by side, one on **Guest** and one on
+**Floor**, and you can watch an order move between them.
+
+**As a guest**
+1. Open the live link. You land on the Guest view. The sun/moon button
+   at the top right switches light and dark mode (it follows your
+   device setting until you choose).
+2. Enter your name and table number in the indigo panel at the top.
+   Scanning a table's QR code fills the table in for you.
+3. Browse, search, or filter the menu (Food, Drinks, Spicy, Vegetarian,
+   House favourite). Tap **+** to add a dish, or tap its photo to open
+   it, add a note for the kitchen ("less pepper") and pick a quantity.
+4. Your order builds up in the panel on the right (on a phone, a
+   **View your order** button opens it from the bottom). It suggests
+   things that go well with what you've chosen.
+5. Press **Send order to the kitchen**. A ticket appears under *Your
+   orders* with a progress bar (Sent, Picked up, Cooking, Served, Paid)
+   and a live "ready in about N min" countdown.
+6. Use **Call a waiter**, **Bring the bill**, **Water, please** or
+   **Cutlery** at any time. The button shows when a waiter is on the way.
+7. Once the order is served, press **Pay the bill**: choose card,
+   transfer or cash, add a tip (5/10/15% or your own amount), and split
+   it between several people if you like. Payment is pretend.
+8. Rate the order, and if something was wrong, tell the manager. Their
+   reply appears on your order.
+9. **Order again** puts a past order back in your basket. **Print** gives
+   a kitchen ticket, or a receipt once paid. **Cancel order** is offered
+   until the kitchen starts.
+
+**As a waiter (Floor)**
+1. Click **Floor** (it shows a padlock until you sign in), enter the staff
+   password, then choose who you are. **Sign out** locks it again, which
+   matters on a shared tablet.
+2. Table requests appear at the top. Press **On my way** (the guest
+   sees your name), then **Done**.
+3. New orders hang on the rail, oldest on the left. Each shows how long
+   ago it was ordered against the time promised, and turns red when it's
+   running late. Filter with *All active, Mine, New, Cooking, To pay*.
+4. **Pick up order**, then for each item choose the chef or bartender
+   who made it and press **Done**. Guest notes are shown on each item.
+5. Once everything is made, **Mark served**, then **Take payment** when
+   the table is ready (or let the guest pay from their phone).
+6. Reply to a complaint right on the ticket. Mark dishes sold out under
+   *Sold-out dishes*; they disappear from guests' menus within seconds.
+
+**As a manager**
+1. Click **Manager** (the same staff password; one sign-in opens both
+   staff views). Choose *Today, 7 days* or *30 days*.
+2. Read the key figures, revenue by day, busiest hours, best sellers,
+   ratings and team performance. Hover any bar for exact figures, or open
+   *See the numbers* for a table.
+3. Reply to and resolve complaints.
+4. Edit the menu: change prices, prep times, descriptions and labels,
+   add a new dish, or mark one sold out. The *Prep* column also shows how
+   long each dish **really** takes, learned from order history.
+5. **Download orders (CSV)** for a spreadsheet, or open **Table QR codes**
+   to print a card for every table.
 
 ---
 
@@ -417,15 +468,275 @@ free Render account for hosting. No card is needed for either.
      `render.yaml` automatically and propose a web service called `chowly`.
    - When prompted for the `DATABASE_URL` environment variable, paste the
      Neon connection string from step 2.
+   - When prompted for `STAFF_PASSWORD`, enter the password your staff
+     will use to open the Floor and Manager views. Use a long passphrase
+     (four or five random words), not a short PIN: the sign-in form is on
+     the public internet. `SESSION_SECRET` needs nothing from you; Render
+     generates it.
    - Deploy. Render installs `requirements.txt` and starts the app with
      `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 4. **Visit the URL Render gives you.** The first request creates the
    tables and seeds the restaurant/menu/staff automatically (see
-   `app/seed.py`) — nothing else to run by hand.
+   `app/seed.py`) — nothing else to run by hand. Upgrading an existing
+   v1 deployment is the same: on startup `app/migrate.py` adds the new
+   columns and tables, leaving existing orders untouched.
 5. Update the **Live app** and **Repo** links at the top of this document,
    commit, and push.
+
+**Already deployed before staff sign-in existed?** Render only asks for
+new variables when a Blueprint is first created. Open the service in the
+Render dashboard, go to **Environment**, add `STAFF_PASSWORD` (your
+passphrase) and `SESSION_SECRET` (any long random string, for example the
+output of `python -c "import secrets; print(secrets.token_hex(32))"`),
+and save. Render redeploys with them. Until `STAFF_PASSWORD` is set, the
+staff views stay locked for everyone, and guests can still order.
+
+To change the staff password later, edit `STAFF_PASSWORD` in the same
+place. Everyone who is signed in is signed out.
 
 If Render's free tier spins the service down after inactivity, the
 first request after a while will just be slow (10–30 seconds) while it
 wakes up — that's normal for a free-tier deploy and not a bug in the
 app.
+
+### Running it locally
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+```
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+```
+
+```bash
+python -m app.demo          # optional: 3 weeks of realistic orders (SQLite only)
+```
+
+```bash
+export STAFF_PASSWORD="pick-a-local-password"
+```
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Then open http://localhost:8000. The Guest view needs no password. Floor
+and Manager ask for the `STAFF_PASSWORD` you exported. (On Windows
+PowerShell: `$env:STAFF_PASSWORD = "pick-a-local-password"`.) Locally you
+can leave `SESSION_SECRET` unset: the app then makes a random one each
+time it starts, so a restart signs staff out.
+
+Run the tests with `pytest`. They set their own password, so you don't
+need to export one first.
+
+---
+
+## 7. Version 2: the makeover
+
+### New features
+
+**Guest**
+- Search, plus Food/Drinks and Spicy/Vegetarian/House favourite filters.
+- Dish details with descriptions and labels, and notes for the kitchen
+  per dish ("less pepper"). The notes print on the kitchen ticket and
+  show on the waiter's checklist.
+- A persistent basket (survives a refresh) in a side panel on desktop
+  and a bottom drawer on phones.
+- "Goes well with your order" suggestions in the basket, with the reason
+  shown ("Often ordered with Suya Platter").
+- "Popular" badges on the three best sellers of the last 30 days.
+- Live order tracking: a five-step progress bar and a countdown to the
+  predicted ready time, which flags plainly when it's running late.
+- Table requests: call a waiter, bring the bill, water, cutlery. Repeat
+  taps don't create duplicate alerts, and the guest sees who is coming.
+- Payment with a method (card, transfer, cash), tips (preset or custom)
+  and a bill split calculator. All still pretend.
+- Order again, and replies from the manager on complaints.
+- A toast when a waiter picks up your order, and when it's served.
+
+**Floor (waiters)**
+- Table request alerts with *On my way* and *Done*.
+- Filters (all active, mine, new, cooking, to pay) with counts.
+- Per-ticket timers against the promised time, flagged when late.
+- A single sideways-scrolling kitchen rail, oldest order on the left.
+- Payment can be taken from the floor with the same tip/method screen.
+- Complaints can be resolved on the ticket, with a reply the guest sees.
+- New orders and requests trigger a notice, and the tab title shows a
+  count, so a waiter can tell at a glance from another tab.
+
+**Manager (new view)**
+- Key figures for today, 7 or 30 days: revenue, orders, average bill,
+  tips, rating, average time to serve, open complaints.
+- Charts: revenue by day, busiest hours, best sellers, rating spread,
+  each with hover details and a "see the numbers" table.
+- Team performance: orders, time to serve, rating, tips and complaints
+  per waiter, and items made per chef and bartender.
+- Complaints inbox with replies.
+- Menu editor: add dishes (new ones get an adire tile until a photo
+  exists), edit price, prep time, description and labels, and mark dishes
+  sold out. Shows the learned real prep time next to the menu's.
+- CSV export of orders, and the table QR sheet (restyled, with print
+  and "add more tables" buttons).
+
+### The data-driven parts (`app/insights.py`)
+
+Three small models, chosen to be explainable rather than clever. Each
+one degrades gracefully when there's little or no history.
+
+1. **Learned wait times (shrinkage estimation).** Every completed item
+   records when it was finished, so the app knows how long each dish
+   *really* takes from order to ready. The estimate blends the menu's
+   nominal time (the *prior*) with the observed average:
+
+   `estimate = (k × nominal + n × observed_mean) / (k + n)`, with `k = 5`
+
+   With 2 observations the estimate barely moves from the menu time;
+   with 200 it is almost entirely data. This is the same idea as a
+   Bayesian posterior mean, or the regularisation in empirical Bayes,
+   and it stops one slow night from swinging the estimate. On top of
+   that sits a queue term: each dish waiting ahead of you at the same
+   station (kitchen or bar) adds 1.5 minutes, divided by the number of
+   people working that station. The original `estimated_waiting_time`
+   (slowest nominal item) is unchanged; the new figure is returned
+   separately as `predicted_wait_minutes`.
+
+2. **"Goes well with" (item-to-item co-occurrence).** The classic "people
+   who ordered X also ordered Y". For a candidate dish *c* and a basket
+   item *a*, the score is P(c | a), estimated from past orders with
+   additive smoothing towards overall popularity, so it works from the
+   first order onwards. A dish that completes the meal (a drink for a
+   food-only basket, or the other way round) gets a boost. The UI only
+   says "Often ordered with ..." when the pairing has **lift ≥ 1.3**
+   (bought together more often than chance) across at least 3 orders.
+   Otherwise it gives a plainer reason, so it never invents a pattern.
+
+3. **Popularity and analytics.** Plain aggregations, zero-filled so
+   charts never have gaps, with hours bucketed in the viewer's own
+   timezone.
+
+`python -m app.demo` generates three weeks of orders with structure
+deliberately built in: suya pairs with lager, jollof with chapman, and
+peppered snails really take about 45% longer than the menu says. Run it
+and you can watch all three models recover those patterns.
+
+### Data model changes
+
+All additive. Nothing in the original model was renamed or removed.
+
+| Change | Why |
+|---|---|
+| `MenuItem.tags` | Spicy / vegetarian / house favourite labels and filters (`description` already existed and is now filled in and shown) |
+| `OrderItem.notes` | Special requests per dish |
+| `Payment.tip_amount`, `Payment.payment_method` now set | Tips are kept apart from `amount` (the bill) so revenue and tips are reported separately |
+| `Complaint.resolution_note`, `resolved_at` | The existing `ComplaintStatus.resolved` is now actually used, with a reply the guest sees |
+| New `ServiceRequest` table | Call a waiter / bill / water / cutlery: table, kind, status (open, acknowledged, resolved), and which waiter took it |
+
+`app/migrate.py` adds these columns to an existing database on startup
+(SQLAlchemy's `create_all` only creates missing tables, not columns), so
+the live Neon database upgrades in place on the next deploy.
+
+### Stricter rules in the API
+
+While rebuilding, a few gaps where the API relied on the UI were closed:
+- Sold-out dishes can't be ordered (they used to be accepted).
+- An order can only be paid once served, and can't be reassigned once
+  served, paid or cancelled.
+- Preparation can only be recorded after a waiter picks up the order.
+- Ratings are only accepted once the order is served.
+- All timestamps are sent with an explicit UTC offset. Before this,
+  browsers read the server's UTC times as local time, which would have
+  broken the live countdowns.
+
+### Design
+
+The v1 look (warm cream, a classic serif, marigold accent) was polished,
+but it sat close to a very common template. Version 2 takes its identity
+from the restaurant's own context, Lagos **adire** indigo resist-dyed
+cloth:
+- **Palette:** the six brand colours of the 2026 redesign, all in
+  `app/static/css/tokens.css`: Adire Indigo `#1D3264`, Natural Ivory
+  `#F6F1E7` (the page), Clay Orange `#D8784F` (actions, with charcoal
+  text on it), Warm Ochre `#D8B66A` (highlights and ratings), Heritage
+  Green `#718675` and Charcoal `#292B30` (text). Four darker shades keep
+  small text readable: clay `#A9512D`, green `#566B5A`, ochre `#7A5C17`
+  and brick `#9C3B2E` for anything that needs care. Components use role
+  tokens (`--color-action`, `--color-danger`, ...), never raw colours.
+  Dark mode is "Indigo Night": ivory text on deep indigo.
+- Earlier palettes (a dark navy, then a bright blue with kola orange)
+  were replaced; see the git history.
+- **Type:** one family, Bricolage Grotesque, using its width axis:
+  condensed and heavy for headlines, normal width for reading, tabular
+  figures for prices and timers.
+- **The one bold move:** a generated SVG adire tile (concentric
+  "moons", dot fields, ladders, stitched grid). It's used on the guest
+  hero, on every ticket stub (coloured by status), and on QR cards.
+  Everything else stays quiet.
+- Kept from v1 on purpose: real dish photography, ticket cards, the
+  kitchen rail, and dark mode (its own colours, not an inversion).
+- Chart colours were checked for colour-blind separation and contrast in
+  both themes.
+- Accessibility: keyboard focus is always visible, dialogs trap focus
+  and close with Escape, reduced-motion is respected, and there's a
+  skip link.
+- Every click is handled in one place (`data-action`), and each part of
+  a view re-renders on its own. That structurally fixes the v1 class of
+  bug where the background refresh wiped half-typed ratings and
+  complaints.
+
+### Staff sign-in
+Diners never sign in. Staff share one password, set with the
+`STAFF_PASSWORD` environment variable. Signing in on the Floor or Manager
+view exchanges it for a signed, HttpOnly session cookie that lasts 12
+hours (`app/auth.py`, standard library only). Every staff-only API route
+checks that cookie and answers **401** without it.
+
+| Open to guests (no sign-in) | Staff only |
+|---|---|
+| The page itself, `GET /api/menu`, `GET /api/recommendations` | `POST /api/menu`, `PATCH /api/menu/{id}`, `POST /api/menu/{id}/toggle-availability` |
+| `POST /api/orders`; with the order's token: `GET /api/orders/{id}`, `GET /api/orders?ids=...` | `GET /api/orders` with no `ids` (every order) |
+| With the order's token: `POST /api/orders/{id}/cancel`, `/pay`, `/rating`, `/complaint` | `POST /api/orders/{id}/assign`, `/items/{item}/prepare`, `/serve` |
+| `POST /api/service-requests`, `GET /api/service-requests?table_number=N` | `GET /api/service-requests` for every table, `/acknowledge`, `/resolve` |
+| `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | `POST /api/complaints/{id}/resolve` |
+| | `GET /api/staff`, `/api/stats/today`, `/api/analytics`, `/api/orders/export.csv` |
+| | `GET /qr` (the printable sheet) and `GET /api/qr/{table}` |
+
+`tests/test_auth.py` lists every route on one side or the other, and
+fails if a new route is added without a decision.
+
+Payment stays open to guests, because paying from your phone is part of
+the guest flow. Staff use the same route from Floor.
+
+### Order tokens
+Order numbers count up (1, 2, 3, ...), so a guest route can't trust an
+order id on its own: anyone could guess one. When a guest places an order,
+the response carries a random `guest_token`, and only that response ever
+does. The phone keeps it in local storage and sends it on every request
+as `X-Order-Tokens: 12.<token>,15.<token>` (order id, a dot, the token).
+
+- Viewing, cancelling, paying for, rating or complaining about an order
+  needs its token. Without it the answer is **404**, as if the order
+  didn't exist, so guessing ids doesn't even confirm one is there.
+- `GET /api/orders?ids=...` returns only the orders whose tokens were sent.
+- Signed-in staff need no token: Floor pays and cancels for any table.
+- Orders placed before tokens existed have none, so only staff can act on
+  them. A phone holding such an order stops showing it after the upgrade;
+  ask a waiter to take payment from Floor. On startup `app/migrate.py`
+  adds the new `orders.guest_token` column to an existing database.
+- Guests are never sent a customer's phone number.
+
+### Known limits
+- One shared staff password, no individual accounts: the app can't tell
+  which staff member signed in (the waiter still picks who they are on
+  Floor). There's no limit on sign-in attempts yet, which is why the
+  password should be a long passphrase.
+- Service requests are per table, not per order, so anyone can see or
+  add the open requests for a table number (which kind, and the waiter's
+  first name). Nothing private is in them.
+- An order token lives only on the phone that placed the order. Clearing
+  the browser's storage, or switching phones, loses access to that order
+  from the guest view; staff can still settle it from Floor.
+- Payments are pretend.
+- The UI no longer uses the two background photos in `images/bg/`. They
+  are kept in the repo in case you want them back.
+

@@ -1,0 +1,146 @@
+/* =====================================================================
+   Chowly design tokens
+   ---------------------------------------------------------------------
+   Shared by the app (/static/css/style.css) and, later, the landing page.
+   Three layers:
+     1. Brand palette: the six Adire colours. Never change these.
+     2. Derived shades: darker versions for text and small marks, so
+        that every pairing passes WCAG AA (4.5:1 for text).
+     3. Role tokens: what components use. Light theme on :root, the
+        "Indigo Night" dark theme on [data-theme="dark"].
+   Components should use role tokens (--color-*), not the palette.
+   Every text/background pair below has been contrast-checked; the
+   ratio is noted where it is close to the limit.
+   ===================================================================== */
+
+:root {
+  /* 1. Brand palette */
+  --adire-indigo: #1D3264;
+  --natural-ivory: #F6F1E7;
+  --clay-orange: #D8784F;
+  --warm-ochre: #D8B66A;
+  --heritage-green: #718675;
+  --charcoal: #292B30;
+
+  /* 2. Derived shades (approved decision 1, plus indigo and neutral steps) */
+  --clay-ink: #A9512D;          /* clay for text: 5.38 on white, 4.78 on ivory */
+  --green-ink: #566B5A;         /* green for text: 5.12 on ivory */
+  --ochre-ink: #7A5C17;         /* ochre for text: 6.23 on white */
+  --brick: #9C3B2E;             /* errors and "late": 6.06 on ivory */
+  --indigo-900: #0A1430;
+  --indigo-800: #14244A;
+  --indigo-600: #2B4A8C;
+  --indigo-500: #3556A8;
+  --indigo-300: #7C96E6;
+  --indigo-200: #9AAEEE;
+  --ivory-sunk: #EFE8DA;
+  --stone-600: #6B6E76;         /* neutral stub fill, white text 5.10 */
+
+  /* 3. Role tokens: light */
+  --color-bg: var(--natural-ivory);
+  --color-surface: #FFFFFF;
+  --color-surface-sunk: var(--ivory-sunk);
+  --color-text: var(--charcoal);
+  --color-text-muted: #5A5C63;
+  --color-text-faint: #66686E;  /* 4.62 on sunk, the lowest it sits on */
+  --color-border: rgba(41, 43, 48, 0.12);
+  --color-border-strong: rgba(41, 43, 48, 0.24);
+
+  --color-brand: var(--adire-indigo);
+  --color-brand-deep: var(--indigo-800);
+  --color-brand-hover: var(--indigo-600);
+  --color-on-brand: #FFFFFF;
+  --color-on-brand-muted: #D3D8E4;  /* secondary text on indigo */
+
+  --color-action: var(--clay-orange);
+  --color-action-hover: #E0895F;
+  --color-on-action: var(--charcoal); /* 4.53 on clay, 5.34 on hover */
+  --color-action-text: var(--clay-ink);
+  --color-action-wash: #FBEDE6;       /* clay-ink on it: 4.70 */
+
+  --color-accent: var(--warm-ochre);
+  --color-on-accent: var(--charcoal); /* 7.30 */
+  --color-accent-text: var(--ochre-ink);
+  --color-accent-wash: #F4EAD0;
+
+  --color-success: var(--green-ink);
+  --color-success-fill: var(--green-ink); /* white on it: 5.76 */
+  --color-success-wash: #E3E9E3;
+
+  --color-danger: var(--brick);
+  --color-danger-fill: var(--brick);      /* white on it: 6.82 */
+  --color-on-danger-fill: #FFFFFF;
+  --color-danger-wash: #F3DEDA;
+
+  --color-info: var(--indigo-500);        /* 5.61 on info wash */
+  --color-info-wash: #E4E8F1;
+
+  --color-neutral-fill: var(--stone-600);
+
+  --color-chart-1: var(--indigo-500);
+  --color-chart-2: var(--clay-orange);
+  --color-chart-grid: rgba(41, 43, 48, 0.08);
+
+  --color-focus: var(--adire-indigo);
+  --color-scrim: rgba(20, 22, 28, 0.55);
+
+  --shadow-card: 0 1px 0 rgba(41, 43, 48, 0.06), 0 8px 24px -12px rgba(20, 36, 74, 0.24);
+  --shadow-float: 0 18px 50px -18px rgba(10, 20, 48, 0.5);
+
+  /* Type, spacing and shape tokens arrive in Phase 2 (Archivo, 7-step
+     scale, radii 4/8/12). Phase 1 only changes colour. */
+}
+
+/* Dark theme: "Indigo Night". Ivory text on deep indigo; clay keeps
+   its charcoal text; the focus ring turns clay so it shows on indigo. */
+[data-theme="dark"] {
+  --color-bg: #0F1830;
+  --color-surface: #172243;
+  --color-surface-sunk: #121C38;
+  --color-text: var(--natural-ivory);
+  --color-text-muted: #B9B3A6;
+  --color-text-faint: #A29D91;
+  --color-border: rgba(246, 241, 231, 0.1);
+  --color-border-strong: rgba(246, 241, 231, 0.2);
+
+  --color-brand: var(--indigo-600);       /* white on it: 8.53 */
+  --color-brand-deep: var(--indigo-900);
+  --color-brand-hover: var(--indigo-500);
+  --color-on-brand: #FFFFFF;
+  --color-on-brand-muted: #D3D8E4;
+
+  --color-action: var(--clay-orange);
+  --color-action-hover: #E0895F;
+  --color-on-action: var(--charcoal);
+  --color-action-text: #E9966F;            /* 6.73 on surface */
+  --color-action-wash: rgba(216, 120, 79, 0.16);
+
+  --color-accent: var(--warm-ochre);
+  --color-on-accent: var(--charcoal);
+  --color-accent-text: var(--warm-ochre);
+  --color-accent-wash: rgba(216, 182, 106, 0.14);
+
+  --color-success: #9DB3A1;
+  --color-success-fill: var(--green-ink);
+  --color-success-wash: rgba(157, 179, 161, 0.14);
+
+  --color-danger: #F08A7A;
+  --color-danger-fill: var(--brick);
+  --color-on-danger-fill: #FFFFFF;
+  --color-danger-wash: rgba(240, 138, 122, 0.14);
+
+  --color-info: var(--indigo-200);         /* 5.51 on wash, 7.18 on surface */
+  --color-info-wash: rgba(124, 150, 230, 0.16);
+
+  --color-neutral-fill: var(--stone-600);
+
+  --color-chart-1: var(--indigo-300);
+  --color-chart-2: var(--clay-orange);
+  --color-chart-grid: rgba(246, 241, 231, 0.08);
+
+  --color-focus: var(--clay-orange);       /* 4.99 against the surface */
+  --color-scrim: rgba(5, 9, 22, 0.65);
+
+  --shadow-card: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 28px -14px rgba(0, 0, 0, 0.7);
+  --shadow-float: 0 18px 50px -18px rgba(0, 0, 0, 0.75);
+}

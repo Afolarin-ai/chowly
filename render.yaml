@@ -8,3 +8,11 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      # The password staff type to open the Floor and Manager views.
+      # Render asks for it when the Blueprint is first created.
+      - key: STAFF_PASSWORD
+        sync: false
+      # Signs the staff session cookie. Render generates a random value once,
+      # so staff stay signed in across restarts and redeploys.
+      - key: SESSION_SECRET
+        generateValue: true

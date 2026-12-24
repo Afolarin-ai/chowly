@@ -42,6 +42,23 @@ class PaymentStatus(str, enum.Enum):
     successful = "successful"
 
 
+class PaymentMethod(str, enum.Enum):
+    card = "card"
+    transfer = "transfer"
+    cash = "cash"
+
+
+# Stored as plain strings (not native DB enums) so adding a new kind later
+# never needs a Postgres ALTER TYPE.
+SERVICE_REQUEST_KINDS = ("waiter", "bill", "water", "cutlery")
+
+
+class ServiceRequestStatus(str, enum.Enum):
+    open = "open"
+    acknowledged = "acknowledged"
+    resolved = "resolved"
+
+
 # ---------------------------------------------------------------------------
 # Restaurant / Menu
 # ---------------------------------------------------------------------------
@@ -84,9 +101,15 @@ class MenuItem(Base):
     price = Column(Float, nullable=False)
     prep_time_minutes = Column(Integer, nullable=False)
     availability_status = Column(String, nullable=False, default=AvailabilityStatus.available.value)
+    # Comma-separated dietary / highlight tags, e.g. "spicy,signature".
+    tags = Column(String, nullable=True)
 
     menu = relationship("Menu", back_populates="items")
     order_items = relationship("OrderItem", back_populates="menu_item")
+
+    @property
+    def tag_list(self) -> list[str]:
+        return [t.strip() for t in (self.tags or "").split(",") if t.strip()]
 
 
 # ---------------------------------------------------------------------------
@@ -160,6 +183,10 @@ class Order(Base):
     order_time = Column(DateTime, default=datetime.utcnow)
     status = Column(Enum(OrderStatus), nullable=False, default=OrderStatus.placed)
     actual_completion_time = Column(DateTime, nullable=True)
+    # A random secret given only to the phone that placed the order. Guest
+    # routes need it, so knowing (or guessing) an order id isn't enough.
+    # NULL for orders placed before tokens existed: only staff can act on those.
+    guest_token = Column(String(64), nullable=True)
 
     customer = relationship("Customer", back_populates="orders")
     waiter = relationship("Waiter")
@@ -181,6 +208,13 @@ class Order(Base):
     def total_amount(self) -> float:
         return sum(item.subtotal for item in self.items)
 
+    @property
+    def actual_wait_minutes(self):
+        """Real order-to-served time, once the order has been served."""
+        if not self.actual_completion_time or not self.order_time:
+            return None
+        return round((self.actual_completion_time - self.order_time).total_seconds() / 60, 1)
+
 
 class OrderItem(Base):
     __tablename__ = "order_items"
@@ -190,6 +224,7 @@ class OrderItem(Base):
     menu_item_id = Column(Integer, ForeignKey("menu_items.id"), nullable=False)
     quantity = Column(Integer, nullable=False, default=1)
     unit_price = Column(Float, nullable=False)
+    notes = Column(String, nullable=True)  # special instructions, e.g. "no pepper"
 
     order = relationship("Order", back_populates="items")
     menu_item = relationship("MenuItem", back_populates="order_items")
@@ -238,6 +273,8 @@ class Complaint(Base):
     description = Column(Text, nullable=False)
     complaint_date = Column(DateTime, default=datetime.utcnow)
     status = Column(Enum(ComplaintStatus), nullable=False, default=ComplaintStatus.open)
+    resolution_note = Column(Text, nullable=True)
+    resolved_at = Column(DateTime, nullable=True)
 
     order = relationship("Order", back_populates="complaint")
 
@@ -266,5 +303,27 @@ class Payment(Base):
     payment_time = Column(DateTime, default=datetime.utcnow)
     status = Column(Enum(PaymentStatus), nullable=False, default=PaymentStatus.successful)
     transaction_reference = Column(String, default=lambda: f"PRETEND-{uuid.uuid4().hex[:10].upper()}")
+    # Tip is kept separate from `amount` (the bill) so revenue and tips can
+    # be reported independently.
+    tip_amount = Column(Float, nullable=True, default=0.0)
 
     order = relationship("Order", back_populates="payment")
+
+
+# ---------------------------------------------------------------------------
+# Service requests — "call a waiter", "bring the bill", etc. from a table
+# ---------------------------------------------------------------------------
+class ServiceRequest(Base):
+    __tablename__ = "service_requests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    restaurant_id = Column(Integer, ForeignKey("restaurants.id"), nullable=False)
+    table_number = Column(Integer, nullable=False, index=True)
+    kind = Column(String, nullable=False)
+    status = Column(String, nullable=False, default=ServiceRequestStatus.open.value)
+    waiter_id = Column(Integer, ForeignKey("waiters.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    acknowledged_at = Column(DateTime, nullable=True)
+    resolved_at = Column(DateTime, nullable=True)
+
+    waiter = relationship("Waiter")

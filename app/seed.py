@@ -1,12 +1,71 @@
 from .database import SessionLocal, engine, Base
+from .migrate import run_migrations
 from .models import Restaurant, Menu, MenuItem, ItemType, Waiter, Chef, Bartender
+
+# Descriptions and tags for the original menu. Applied on first seed, and
+# back-filled onto an existing database where the fields are still empty.
+MENU_DETAILS = {
+    "Jollof Rice & Grilled Chicken": (
+        "Smoky party jollof cooked down in tomato and scotch bonnet, with a charred chicken quarter.",
+        "signature,spicy",
+    ),
+    "Suya Platter": (
+        "Thin-sliced beef rubbed in yaji spice, grilled over coals, with raw onion and tomato.",
+        "spicy,signature",
+    ),
+    "Pounded Yam & Egusi Soup": (
+        "Silky pounded yam with melon-seed soup, leafy greens and assorted meat.",
+        "",
+    ),
+    "Peppered Snails": (
+        "Giant land snails simmered and tossed in a fiery pepper sauce.",
+        "spicy",
+    ),
+    "Plantain & Fish Pepper Soup": (
+        "Ripe fried plantain beside a clear, aromatic catfish pepper soup.",
+        "spicy",
+    ),
+    "Chapman": (
+        "The Lagos classic: citrus soda, grenadine and bitters over ice with cucumber.",
+        "signature,vegetarian",
+    ),
+    "Zobo": (
+        "Chilled hibiscus tea steeped with ginger, clove and pineapple peel.",
+        "vegetarian",
+    ),
+    "Palm Wine": (
+        "Fresh, lightly fermented palm sap. Sweet early in the evening, sharper later.",
+        "vegetarian",
+    ),
+    "Chilled Star Lager": ("Ice-cold Nigerian lager.", "vegetarian"),
+    "Fresh Pineapple Juice": ("Pressed to order. Nothing added.", "vegetarian"),
+}
+
+
+def backfill_menu_details(db) -> None:
+    changed = False
+    for item in db.query(MenuItem).all():
+        details = MENU_DETAILS.get(item.item_name)
+        if not details:
+            continue
+        description, tags = details
+        if not item.description:
+            item.description = description
+            changed = True
+        if item.tags is None:
+            item.tags = tags
+            changed = True
+    if changed:
+        db.commit()
 
 
 def seed():
     Base.metadata.create_all(bind=engine)
+    run_migrations(engine)
     db = SessionLocal()
     try:
         if db.query(Restaurant).count() > 0:
+            backfill_menu_details(db)
             return  # already seeded
 
         restaurant = Restaurant(
@@ -53,6 +112,7 @@ def seed():
         ]
         db.add_all(menu_items + waiters + chefs + bartenders)
         db.commit()
+        backfill_menu_details(db)
     finally:
         db.close()
 

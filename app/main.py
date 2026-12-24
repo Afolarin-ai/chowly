@@ -1,24 +1,39 @@
+import csv
+import hmac
 import io
-from datetime import datetime, date
+import secrets
+from datetime import datetime, date, timedelta
 from pathlib import Path
+from typing import Optional
 
 import qrcode
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import FastAPI, Depends, HTTPException, Request, Body, Query
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse
+from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse, JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from . import models, schemas
-from .database import get_db, engine, Base
+from . import auth, models, schemas, insights
+from .database import get_db
 from .seed import seed
 
 app = FastAPI(title="Chowly")
 
-Base.metadata.create_all(bind=engine)
+# Creates tables, adds any new columns to an existing database, seeds once.
 seed()
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+# Add to a route's decorator to make it staff-only. Guest routes (menu,
+# placing/cancelling/paying/rating/complaining about your own order, asking
+# for service) stay open: diners never sign in.
+STAFF = [Depends(auth.require_staff)]
+
+PAYMENT_METHOD_LABELS = {
+    "card": "Card (pretend)",
+    "transfer": "Bank transfer (pretend)",
+    "cash": "Cash (pretend)",
+}
 
 
 def get_restaurant(db: Session) -> models.Restaurant:
@@ -43,34 +58,212 @@ def order_query(db: Session):
     )
 
 
+def load_orders(db: Session, *filters) -> list[models.Order]:
+    orders = order_query(db).filter(*filters).order_by(models.Order.id.desc()).all()
+    insights.annotate_predicted_waits(db, orders)
+    return orders
+
+
+def load_order(db: Session, order_id: int) -> models.Order:
+    orders = load_orders(db, models.Order.id == order_id)
+    if not orders:
+        raise HTTPException(404, "Order not found")
+    return orders[0]
+
+
+def for_viewer(request: Request, result):
+    """Order(s) as the caller may see them. Guest routes look orders up by
+    a guessable id, so only signed-in staff get the customer's phone number."""
+    if auth.is_staff(request):
+        return result
+
+    def redact(order):
+        out = schemas.OrderOut.model_validate(order)
+        out.customer.phone_number = None
+        return out
+
+    return [redact(o) for o in result] if isinstance(result, list) else redact(result)
+
+
+ORDER_TOKENS_HEADER = "X-Order-Tokens"
+
+
+def order_tokens(request: Request) -> dict[int, str]:
+    """The guest's order tokens, sent as `X-Order-Tokens: 12.abc,15.def`
+    (order id, a dot, its token; comma-separated, at most 50)."""
+    tokens = {}
+    for pair in request.headers.get(ORDER_TOKENS_HEADER, "")[:4000].split(",")[:50]:
+        order_id, _, token = pair.strip().partition(".")
+        if order_id.isdigit() and token:
+            tokens[int(order_id)] = token
+    return tokens
+
+
+def can_access_order(request: Request, order: models.Order) -> bool:
+    """Staff can act on any order; a guest only on one whose token they hold."""
+    if auth.is_staff(request):
+        return True
+    given = order_tokens(request).get(order.id)
+    # Compare bytes: compare_digest refuses non-ASCII str, and a header can carry any byte.
+    return bool(order.guest_token and given) and hmac.compare_digest(given.encode(), order.guest_token.encode())
+
+
+def require_order_access(request: Request, order: models.Order) -> None:
+    # 404 rather than 403, so a guess doesn't even confirm the order exists.
+    if not can_access_order(request, order):
+        raise HTTPException(404, "Order not found")
+
+
+def get_or_404(db: Session, model, obj_id: int, label: str):
+    obj = db.get(model, obj_id)
+    if not obj:
+        raise HTTPException(404, f"{label} not found")
+    return obj
+
+
 # ---------------------------------------------------------------------------
-# Menu & staff (reference data, loaded once at seed time)
+# Staff sign-in
 # ---------------------------------------------------------------------------
-@app.get("/api/menu", response_model=list[schemas.MenuItemOut])
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    return {"staff": auth.is_staff(request), "configured": auth.is_configured()}
+
+
+@app.post("/api/auth/login")
+def auth_login(payload: schemas.StaffLogin, request: Request):
+    if not auth.is_configured():
+        raise HTTPException(503, "Staff sign-in isn't set up on this server. Set the STAFF_PASSWORD environment variable and restart.")
+    if not auth.check_password(payload.password):
+        raise HTTPException(401, "That password isn't right")
+    response = JSONResponse({"staff": True, "configured": True})
+    auth.set_session_cookie(response, request)
+    return response
+
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    response = JSONResponse({"staff": False, "configured": auth.is_configured()})
+    auth.clear_session_cookie(response)
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Menu
+# ---------------------------------------------------------------------------
+def menu_item_detail(item: models.MenuItem, counts: dict[int, int], popular_ids: set[int], learned: dict[int, float] | None = None):
+    return schemas.MenuItemDetailOut(
+        id=item.id,
+        item_name=item.item_name,
+        item_type=item.item_type,
+        price=item.price,
+        prep_time_minutes=item.prep_time_minutes,
+        availability_status=item.availability_status,
+        description=item.description,
+        tags=item.tag_list,
+        orders_30d=counts.get(item.id, 0),
+        is_popular=item.id in popular_ids,
+        learned_prep_minutes=round(learned[item.id], 1) if learned and item.id in learned else None,
+    )
+
+
+@app.get("/api/menu", response_model=list[schemas.MenuItemDetailOut])
 def get_menu(db: Session = Depends(get_db)):
     restaurant = get_restaurant(db)
     menu = db.query(models.Menu).filter(models.Menu.restaurant_id == restaurant.id).first()
-    return menu.items if menu else []
+    if not menu:
+        return []
+    counts = insights.popularity(db)
+    # "Popular" = the top 3 sellers of the last 30 days that sold at least 3.
+    popular_ids = {i for i, c in sorted(counts.items(), key=lambda kv: -kv[1])[:3] if c >= 3}
+    learned = insights.learned_prep_minutes(db)
+    items = sorted(menu.items, key=lambda m: m.id)
+    return [menu_item_detail(i, counts, popular_ids, learned) for i in items]
 
 
-@app.post("/api/menu/{item_id}/toggle-availability", response_model=schemas.MenuItemOut)
+def _clean_tags(tags: list[str]) -> str:
+    seen = []
+    for t in tags:
+        t = t.strip().lower()
+        if t and t not in seen:
+            seen.append(t)
+    return ",".join(seen[:6])
+
+
+@app.post("/api/menu", response_model=schemas.MenuItemDetailOut, status_code=201, dependencies=STAFF)
+def create_menu_item(payload: schemas.MenuItemCreate, db: Session = Depends(get_db)):
+    restaurant = get_restaurant(db)
+    menu = db.query(models.Menu).filter(models.Menu.restaurant_id == restaurant.id).first()
+    name = payload.item_name.strip()
+    if db.query(models.MenuItem).filter(func.lower(models.MenuItem.item_name) == name.lower()).first():
+        raise HTTPException(400, f"There's already a menu item called {name}")
+    item = models.MenuItem(
+        menu_id=menu.id,
+        item_name=name,
+        item_type=payload.item_type,
+        price=payload.price,
+        prep_time_minutes=payload.prep_time_minutes,
+        description=(payload.description or "").strip() or None,
+        tags=_clean_tags(payload.tags),
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return menu_item_detail(item, {}, set())
+
+
+@app.patch("/api/menu/{item_id}", response_model=schemas.MenuItemDetailOut, dependencies=STAFF)
+def update_menu_item(item_id: int, payload: schemas.MenuItemUpdate, db: Session = Depends(get_db)):
+    item = get_or_404(db, models.MenuItem, item_id, "Menu item")
+    data = payload.model_dump(exclude_unset=True)
+    if "item_name" in data:
+        name = data["item_name"].strip()
+        clash = db.query(models.MenuItem).filter(
+            func.lower(models.MenuItem.item_name) == name.lower(), models.MenuItem.id != item.id
+        ).first()
+        if clash:
+            raise HTTPException(400, f"There's already a menu item called {name}")
+        item.item_name = name
+    for field in ("price", "prep_time_minutes", "availability_status"):
+        if field in data and data[field] is not None:
+            setattr(item, field, data[field])
+    if "description" in data:
+        item.description = (data["description"] or "").strip() or None
+    if "tags" in data and data["tags"] is not None:
+        item.tags = _clean_tags(data["tags"])
+    db.commit()
+    db.refresh(item)
+    return menu_item_detail(item, insights.popularity(db), set())
+
+
+@app.post("/api/menu/{item_id}/toggle-availability", response_model=schemas.MenuItemOut, dependencies=STAFF)
 def toggle_availability(item_id: int, db: Session = Depends(get_db)):
-    """86 / un-86 a menu item. A waiter-facing action — customers only ever
+    """86 / un-86 a menu item. A staff-facing action — customers only ever
     see the resulting list, they don't call this directly."""
-    item = db.query(models.MenuItem).get(item_id)
-    if not item:
-        raise HTTPException(404, "Menu item not found")
+    item = get_or_404(db, models.MenuItem, item_id, "Menu item")
     item.availability_status = (
-        models.AvailabilityStatus.sold_out
-        if item.availability_status == models.AvailabilityStatus.available
-        else models.AvailabilityStatus.available
+        models.AvailabilityStatus.sold_out.value
+        if item.availability_status == models.AvailabilityStatus.available.value
+        else models.AvailabilityStatus.available.value
     )
     db.commit()
     db.refresh(item)
     return item
 
 
-@app.get("/api/staff")
+@app.get("/api/recommendations", response_model=list[schemas.Recommendation])
+def recommendations(item_ids: str = "", limit: int = Query(3, ge=1, le=6), db: Session = Depends(get_db)):
+    """'Pairs well with' suggestions for a cart. `item_ids` is comma-separated."""
+    try:
+        ids = [int(x) for x in item_ids.split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(400, "item_ids must be a comma-separated list of numbers")
+    return insights.recommend(db, ids, limit)
+
+
+# ---------------------------------------------------------------------------
+# Staff
+# ---------------------------------------------------------------------------
+@app.get("/api/staff", dependencies=STAFF)
 def get_staff(db: Session = Depends(get_db)):
     restaurant = get_restaurant(db)
     waiters = db.query(models.Waiter).filter(models.Waiter.restaurant_id == restaurant.id).all()
@@ -83,12 +276,13 @@ def get_staff(db: Session = Depends(get_db)):
     }
 
 
-@app.get("/api/stats/today")
+# ---------------------------------------------------------------------------
+# Stats & analytics
+# ---------------------------------------------------------------------------
+@app.get("/api/stats/today", dependencies=STAFF)
 def stats_today(db: Session = Depends(get_db)):
-    """A small end-of-day snapshot for the waiter dashboard — revenue,
-    order count, top-selling item, and average rating, all scoped to
-    today. This isn't part of the assignment's requirements; it's built
-    on data the app already has, purely as a bonus."""
+    """A small snapshot for the floor view — revenue, order count, top
+    seller and average rating, all scoped to today."""
     today = date.today()
 
     revenue_today = (
@@ -130,28 +324,109 @@ def stats_today(db: Session = Depends(get_db)):
     }
 
 
+@app.get("/api/analytics", dependencies=STAFF)
+def get_analytics(
+    days: int = Query(7, ge=1, le=90),
+    tz_offset: int = Query(0, ge=-900, le=900),
+    db: Session = Depends(get_db),
+):
+    data = insights.analytics(db, days=days, tz_offset_minutes=tz_offset)
+    for c in data["complaints"]:
+        for key in ("complaint_date", "resolved_at"):
+            if c[key]:
+                c[key] = schemas._as_utc_iso(c[key])
+    return data
+
+
+@app.get("/api/orders/export.csv", dependencies=STAFF)
+def export_orders(days: int = Query(30, ge=1, le=365), db: Session = Depends(get_db)):
+    since = date.today() - timedelta(days=days - 1)
+    orders = order_query(db).filter(models.Order.order_date >= since).order_by(models.Order.id).all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "order_id", "order_time_utc", "table", "customer", "waiter", "status", "items",
+        "bill", "tip", "payment_method", "transaction_reference", "wait_minutes", "rating", "complaint",
+    ])
+    for o in orders:
+        items = "; ".join(
+            f"{i.quantity}x {i.menu_item.item_name}" + (f" ({i.notes})" if i.notes else "")
+            for i in o.items
+        )
+        writer.writerow([
+            o.id,
+            o.order_time.isoformat(timespec="seconds") if o.order_time else "",
+            o.table_number,
+            f"{o.customer.first_name} {o.customer.last_name}",
+            f"{o.waiter.first_name} {o.waiter.last_name}" if o.waiter else "",
+            o.status.value,
+            items,
+            o.total_amount,
+            (o.payment.tip_amount or 0) if o.payment else "",
+            PAYMENT_METHOD_LABELS.get(o.payment.payment_method, o.payment.payment_method) if o.payment else "",
+            o.payment.transaction_reference if o.payment else "",
+            o.actual_wait_minutes if o.actual_wait_minutes is not None else "",
+            o.rating.rating_value if o.rating else "",
+            o.complaint.description if o.complaint else "",
+        ])
+    buf.seek(0)
+    filename = f"chowly-orders-{since.isoformat()}-to-{date.today().isoformat()}.csv"
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 # ---------------------------------------------------------------------------
 # Orders
 # ---------------------------------------------------------------------------
 @app.get("/api/orders", response_model=list[schemas.OrderOut])
-def list_orders(db: Session = Depends(get_db)):
-    return order_query(db).order_by(models.Order.id.desc()).all()
+def list_orders(
+    request: Request,
+    ids: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """All orders, newest first (staff only). Pass `ids=1,2,3` to fetch just
+    those: the guest view uses this, without signing in, to load "your
+    orders" in one request. Guests get back only the orders whose tokens
+    they sent."""
+    if not ids:
+        auth.require_staff(request)
+    if ids:
+        try:
+            wanted = [int(x) for x in ids.split(",") if x.strip()][:50]
+        except ValueError:
+            raise HTTPException(400, "ids must be a comma-separated list of numbers")
+        orders = load_orders(db, models.Order.id.in_(wanted))
+        return for_viewer(request, [o for o in orders if can_access_order(request, o)])
+    return load_orders(db)
 
 
 @app.get("/api/orders/{order_id}", response_model=schemas.OrderOut)
-def get_order(order_id: int, db: Session = Depends(get_db)):
-    order = order_query(db).filter(models.Order.id == order_id).first()
-    if not order:
-        raise HTTPException(404, "Order not found")
-    return order
+def get_order(order_id: int, request: Request, db: Session = Depends(get_db)):
+    order = load_order(db, order_id)
+    require_order_access(request, order)
+    return for_viewer(request, order)
 
 
-@app.post("/api/orders", response_model=schemas.OrderOut)
-def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
+@app.post("/api/orders", response_model=schemas.OrderCreatedOut)
+def create_order(payload: schemas.OrderCreate, request: Request, db: Session = Depends(get_db)):
     if not payload.items:
         raise HTTPException(400, "An order needs at least one item")
 
     restaurant = get_restaurant(db)
+
+    menu_ids = [i.menu_item_id for i in payload.items]
+    menu_items = {
+        m.id: m for m in db.query(models.MenuItem).filter(models.MenuItem.id.in_(menu_ids)).all()
+    }
+    if len(menu_items) != len(set(menu_ids)):
+        raise HTTPException(400, "One or more menu items don't exist")
+    sold_out = [m.item_name for m in menu_items.values() if m.availability_status == models.AvailabilityStatus.sold_out.value]
+    if sold_out:
+        raise HTTPException(400, f"{', '.join(sold_out)} just sold out. Remove it from your order and try again.")
 
     # Get-or-create the customer. Phone is optional — when given, it's used
     # to recognize a returning customer; when not, a fresh Customer row is
@@ -166,18 +441,12 @@ def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
         db.add(customer)
         db.flush()
 
-    menu_ids = [i.menu_item_id for i in payload.items]
-    menu_items = {
-        m.id: m for m in db.query(models.MenuItem).filter(models.MenuItem.id.in_(menu_ids)).all()
-    }
-    if len(menu_items) != len(set(menu_ids)):
-        raise HTTPException(400, "One or more menu items don't exist")
-
     order = models.Order(
         customer_id=customer.id,
         restaurant_id=restaurant.id,
         table_number=payload.table_number,
         status=models.OrderStatus.placed,
+        guest_token=secrets.token_urlsafe(18),
     )
     db.add(order)
     db.flush()
@@ -189,6 +458,7 @@ def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
             menu_item_id=menu_item.id,
             quantity=item.quantity,
             unit_price=menu_item.price,
+            notes=(item.notes or "").strip() or None,
         )
         db.add(order_item)
         db.flush()
@@ -200,26 +470,29 @@ def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
         ))
 
     db.commit()
-    return order_query(db).filter(models.Order.id == order.id).first()
+    created = schemas.OrderCreatedOut.model_validate(load_order(db, order.id))
+    if not auth.is_staff(request):
+        created.customer.phone_number = None
+    return created
 
 
-@app.post("/api/orders/{order_id}/assign", response_model=schemas.OrderOut)
+@app.post("/api/orders/{order_id}/assign", response_model=schemas.OrderOut, dependencies=STAFF)
 def assign_waiter(order_id: int, payload: schemas.AssignWaiter, db: Session = Depends(get_db)):
-    order = db.query(models.Order).get(order_id)
-    if not order:
-        raise HTTPException(404, "Order not found")
+    order = get_or_404(db, models.Order, order_id, "Order")
+    if order.status not in (models.OrderStatus.placed, models.OrderStatus.assigned):
+        raise HTTPException(400, f"This order is already {order.status.value} and can't be reassigned")
 
-    waiter = db.query(models.Waiter).get(payload.waiter_id)
+    waiter = db.get(models.Waiter, payload.waiter_id)
     if not waiter:
         raise HTTPException(400, "waiter_id does not reference a known waiter")
 
     order.waiter_id = waiter.id
     order.status = models.OrderStatus.assigned
     db.commit()
-    return order_query(db).filter(models.Order.id == order_id).first()
+    return load_order(db, order_id)
 
 
-@app.post("/api/orders/{order_id}/items/{order_item_id}/prepare", response_model=schemas.OrderOut)
+@app.post("/api/orders/{order_id}/items/{order_item_id}/prepare", response_model=schemas.OrderOut, dependencies=STAFF)
 def record_preparation(order_id: int, order_item_id: int, payload: schemas.AssignPreparer, db: Session = Depends(get_db)):
     prep = db.query(models.OrderPreparation).filter(
         models.OrderPreparation.order_id == order_id,
@@ -227,18 +500,20 @@ def record_preparation(order_id: int, order_item_id: int, payload: schemas.Assig
     ).first()
     if not prep:
         raise HTTPException(404, "Preparation record not found for this item")
+    if prep.order.status != models.OrderStatus.assigned:
+        raise HTTPException(400, "A waiter needs to pick up this order before preparation is recorded")
 
     if prep.menu_item.item_type == models.ItemType.food:
         if not payload.chef_id:
             raise HTTPException(400, "This is a food item — chef_id is required")
-        chef = db.query(models.Chef).get(payload.chef_id)
+        chef = db.get(models.Chef, payload.chef_id)
         if not chef:
             raise HTTPException(400, "chef_id does not reference a known chef")
         prep.chef_id = chef.id
     else:
         if not payload.bartender_id:
             raise HTTPException(400, "This is a drink item — bartender_id is required")
-        bartender = db.query(models.Bartender).get(payload.bartender_id)
+        bartender = db.get(models.Bartender, payload.bartender_id)
         if not bartender:
             raise HTTPException(400, "bartender_id does not reference a known bartender")
         prep.bartender_id = bartender.id
@@ -246,14 +521,12 @@ def record_preparation(order_id: int, order_item_id: int, payload: schemas.Assig
     prep.status = models.PreparationStatus.completed
     prep.preparation_end_time = datetime.utcnow()
     db.commit()
-    return order_query(db).filter(models.Order.id == order_id).first()
+    return load_order(db, order_id)
 
 
-@app.post("/api/orders/{order_id}/serve", response_model=schemas.OrderOut)
+@app.post("/api/orders/{order_id}/serve", response_model=schemas.OrderOut, dependencies=STAFF)
 def mark_served(order_id: int, db: Session = Depends(get_db)):
-    order = db.query(models.Order).get(order_id)
-    if not order:
-        raise HTTPException(404, "Order not found")
+    order = get_or_404(db, models.Order, order_id, "Order")
     if order.status != models.OrderStatus.assigned:
         raise HTTPException(400, "Order must be assigned to a waiter before it can be marked served")
 
@@ -264,19 +537,18 @@ def mark_served(order_id: int, db: Session = Depends(get_db)):
     order.status = models.OrderStatus.served
     order.actual_completion_time = datetime.utcnow()
     db.commit()
-    return order_query(db).filter(models.Order.id == order_id).first()
+    return load_order(db, order_id)
 
 
 @app.post("/api/orders/{order_id}/cancel", response_model=schemas.OrderOut)
-def cancel_order(order_id: int, db: Session = Depends(get_db)):
+def cancel_order(order_id: int, request: Request, db: Session = Depends(get_db)):
     """A customer can cancel while the order is still just sitting in the
     queue — either nobody has picked it up yet, or a waiter has but no
     chef/bartender has actually started on any item. Once real prep work
     has begun, it's too late: cancelling would waste food already being
     made."""
-    order = db.query(models.Order).get(order_id)
-    if not order:
-        raise HTTPException(404, "Order not found")
+    order = get_or_404(db, models.Order, order_id, "Order")
+    require_order_access(request, order)
 
     prep_started = any(p.status == models.PreparationStatus.completed for p in order.preparations)
     cancellable = order.status == models.OrderStatus.placed or (
@@ -287,49 +559,74 @@ def cancel_order(order_id: int, db: Session = Depends(get_db)):
 
     order.status = models.OrderStatus.cancelled
     db.commit()
-    return order_query(db).filter(models.Order.id == order_id).first()
+    return for_viewer(request, load_order(db, order_id))
 
 
 @app.post("/api/orders/{order_id}/pay", response_model=schemas.OrderOut)
-def pay_order(order_id: int, db: Session = Depends(get_db)):
-    order = db.query(models.Order).get(order_id)
-    if not order:
-        raise HTTPException(404, "Order not found")
+def pay_order(
+    order_id: int,
+    request: Request,
+    payload: Optional[schemas.PaymentCreate] = Body(default=None),
+    db: Session = Depends(get_db),
+):
+    """Record a pretend payment. The body is optional so the original
+    no-body call still works: it defaults to card with no tip."""
+    payload = payload or schemas.PaymentCreate()
+    order = get_or_404(db, models.Order, order_id, "Order")
+    require_order_access(request, order)
     if order.payment:
         raise HTTPException(400, "Order is already paid")
+    if order.status != models.OrderStatus.served:
+        raise HTTPException(400, "An order can only be paid once it has been served")
 
     db.add(models.Payment(
         order_id=order.id,
         customer_id=order.customer_id,
         amount=order.total_amount,
+        tip_amount=round(payload.tip_amount, 2),
+        payment_method=payload.payment_method.value,
     ))
     order.status = models.OrderStatus.paid
     db.commit()
-    return order_query(db).filter(models.Order.id == order_id).first()
+    return for_viewer(request, load_order(db, order_id))
 
 
 @app.post("/api/orders/{order_id}/complaint", response_model=schemas.OrderOut)
-def submit_complaint(order_id: int, payload: schemas.ComplaintCreate, db: Session = Depends(get_db)):
-    order = db.query(models.Order).get(order_id)
-    if not order:
-        raise HTTPException(404, "Order not found")
+def submit_complaint(order_id: int, payload: schemas.ComplaintCreate, request: Request, db: Session = Depends(get_db)):
+    order = get_or_404(db, models.Order, order_id, "Order")
+    require_order_access(request, order)
+    if order.status == models.OrderStatus.cancelled:
+        raise HTTPException(400, "This order was cancelled")
     if order.complaint:
         raise HTTPException(400, "This order already has a complaint on file")
 
     db.add(models.Complaint(
         order_id=order.id,
         customer_id=order.customer_id,
-        description=payload.description,
+        description=payload.description.strip(),
     ))
     db.commit()
-    return order_query(db).filter(models.Order.id == order_id).first()
+    return for_viewer(request, load_order(db, order_id))
+
+
+@app.post("/api/complaints/{complaint_id}/resolve", response_model=schemas.OrderOut, dependencies=STAFF)
+def resolve_complaint(complaint_id: int, payload: schemas.ComplaintResolve, db: Session = Depends(get_db)):
+    complaint = get_or_404(db, models.Complaint, complaint_id, "Complaint")
+    if complaint.status == models.ComplaintStatus.resolved:
+        raise HTTPException(400, "This complaint is already resolved")
+    complaint.status = models.ComplaintStatus.resolved
+    complaint.resolution_note = payload.resolution_note.strip()
+    complaint.resolved_at = datetime.utcnow()
+    db.commit()
+    return load_order(db, complaint.order_id)
 
 
 @app.post("/api/orders/{order_id}/rating", response_model=schemas.OrderOut)
-def submit_rating(order_id: int, payload: schemas.RatingCreate, db: Session = Depends(get_db)):
-    order = db.query(models.Order).get(order_id)
-    if not order:
-        raise HTTPException(404, "Order not found")
+def submit_rating(order_id: int, payload: schemas.RatingCreate, request: Request, db: Session = Depends(get_db)):
+    order = get_or_404(db, models.Order, order_id, "Order")
+    require_order_access(request, order)
+    if order.status not in (models.OrderStatus.served, models.OrderStatus.paid):
+        raise HTTPException(400, "You can rate an order once it has been served")
     if order.rating:
         raise HTTPException(400, "This order already has a rating on file")
 
@@ -337,18 +634,89 @@ def submit_rating(order_id: int, payload: schemas.RatingCreate, db: Session = De
         order_id=order.id,
         customer_id=order.customer_id,
         rating_value=payload.rating_value,
-        comment=payload.comment,
+        comment=(payload.comment or "").strip() or None,
     ))
     db.commit()
-    return order_query(db).filter(models.Order.id == order_id).first()
+    return for_viewer(request, load_order(db, order_id))
 
 
 # ---------------------------------------------------------------------------
-# Table QR codes — not part of the assignment's requirements; generated on
-# request rather than stored, and just encode a link back to this same app
-# with the table number pre-filled.
+# Service requests — a table asks for a waiter, the bill, water, cutlery
 # ---------------------------------------------------------------------------
-@app.get("/api/qr/{table_number}")
+def service_request_query(db: Session):
+    return db.query(models.ServiceRequest).options(joinedload(models.ServiceRequest.waiter))
+
+
+@app.get("/api/service-requests", response_model=list[schemas.ServiceRequestOut])
+def list_service_requests(
+    request: Request,
+    table_number: Optional[int] = None,
+    include_resolved: bool = False,
+    db: Session = Depends(get_db),
+):
+    """Open requests for every table (staff only), or for one table with
+    `table_number` (the guest view, no sign-in)."""
+    if table_number is None:
+        auth.require_staff(request)
+    q = service_request_query(db)
+    if table_number is not None:
+        q = q.filter(models.ServiceRequest.table_number == table_number)
+    if not include_resolved:
+        q = q.filter(models.ServiceRequest.status != models.ServiceRequestStatus.resolved.value)
+    else:
+        q = q.filter(models.ServiceRequest.created_at >= datetime.utcnow() - timedelta(hours=12))
+    return q.order_by(models.ServiceRequest.created_at.asc()).all()
+
+
+@app.post("/api/service-requests", response_model=schemas.ServiceRequestOut)
+def create_service_request(payload: schemas.ServiceRequestCreate, db: Session = Depends(get_db)):
+    # One open request per table per kind: pressing "Call waiter" five
+    # times shouldn't put five alerts on the floor.
+    existing = service_request_query(db).filter(
+        models.ServiceRequest.table_number == payload.table_number,
+        models.ServiceRequest.kind == payload.kind,
+        models.ServiceRequest.status != models.ServiceRequestStatus.resolved.value,
+    ).first()
+    if existing:
+        return existing
+    req = models.ServiceRequest(
+        restaurant_id=get_restaurant(db).id,
+        table_number=payload.table_number,
+        kind=payload.kind,
+    )
+    db.add(req)
+    db.commit()
+    return service_request_query(db).filter(models.ServiceRequest.id == req.id).first()
+
+
+@app.post("/api/service-requests/{request_id}/acknowledge", response_model=schemas.ServiceRequestOut, dependencies=STAFF)
+def acknowledge_service_request(request_id: int, payload: schemas.ServiceRequestAcknowledge, db: Session = Depends(get_db)):
+    req = get_or_404(db, models.ServiceRequest, request_id, "Request")
+    if req.status == models.ServiceRequestStatus.resolved.value:
+        raise HTTPException(400, "This request is already done")
+    if not db.get(models.Waiter, payload.waiter_id):
+        raise HTTPException(400, "waiter_id does not reference a known waiter")
+    req.status = models.ServiceRequestStatus.acknowledged.value
+    req.waiter_id = payload.waiter_id
+    req.acknowledged_at = datetime.utcnow()
+    db.commit()
+    return service_request_query(db).filter(models.ServiceRequest.id == req.id).first()
+
+
+@app.post("/api/service-requests/{request_id}/resolve", response_model=schemas.ServiceRequestOut, dependencies=STAFF)
+def resolve_service_request(request_id: int, db: Session = Depends(get_db)):
+    req = get_or_404(db, models.ServiceRequest, request_id, "Request")
+    req.status = models.ServiceRequestStatus.resolved.value
+    req.resolved_at = datetime.utcnow()
+    db.commit()
+    return service_request_query(db).filter(models.ServiceRequest.id == req.id).first()
+
+
+# ---------------------------------------------------------------------------
+# Table QR codes — generated on request rather than stored, and just encode
+# a link back to this same app with the table number pre-filled.
+# ---------------------------------------------------------------------------
+@app.get("/api/qr/{table_number}", dependencies=STAFF)
 def table_qr(table_number: int, request: Request):
     base = str(request.base_url).rstrip("/")
     url = f"{base}/?table={table_number}"
@@ -356,7 +724,7 @@ def table_qr(table_number: int, request: Request):
     qr = qrcode.QRCode(box_size=10, border=2)
     qr.add_data(url)
     qr.make(fit=True)
-    img = qr.make_image(fill_color="#1A1512", back_color="#F8EFDC")
+    img = qr.make_image(fill_color="#14244A", back_color="#FFFFFF")
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -365,124 +733,61 @@ def table_qr(table_number: int, request: Request):
 
 
 @app.get("/qr", response_class=HTMLResponse)
-def qr_sheet(request: Request, count: int = 12):
+def qr_sheet(request: Request, count: int = Query(12, ge=1, le=60)):
+    if not auth.is_staff(request):
+        # A browser page, so answer with a page rather than JSON.
+        return HTMLResponse(SIGN_IN_FIRST_PAGE, status_code=401)
     base = str(request.base_url).rstrip("/")
     cards = "".join(
-        f'<div class="qr-card"><div class="qr-card-accent"></div>'
-        f'<img src="{base}/api/qr/{n}" alt="Table {n} QR code">'
-        f'<div class="qr-label">Table {n}</div></div>'
+        f'<figure class="qr-card"><div class="qr-band"></div>'
+        f'<img src="{base}/api/qr/{n}" alt="QR code for table {n}">'
+        f'<figcaption><span>Table</span><strong>{n}</strong></figcaption>'
+        f'<p>Scan to see the menu and order from your seat.</p></figure>'
         for n in range(1, count + 1)
     )
     return f"""<!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>Chowly — Table QR Codes</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chowly table QR codes</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
 <style>
-  :root {{
-    --ivory: #F8EFDC;
-    --slate: #1A1512;
-    --slate-soft: #5C4E40;
-    --marigold: #EB8A1E;
-    --marigold-deep: #A85712;
-    --teal: #1E7A6E;
-    --line: rgba(26, 21, 18, 0.14);
-  }}
-  * {{ box-sizing: border-box; }}
-  body {{
-    font-family: "Sora", -apple-system, BlinkMacSystemFont, sans-serif;
-    background: var(--ivory);
-    margin: 0;
-    padding: 0;
-    color: var(--slate);
-    position: relative;
-    min-height: 100vh;
-  }}
-  body::before {{
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    background-image: linear-gradient(175deg, rgba(248,239,220,0.55) 0%, rgba(248,239,220,0.75) 100%), url("/static/images/bg/waiter.jpg");
-    background-size: cover;
-    background-position: center 30%;
-  }}
-  .scene-glow {{
-    position: fixed;
-    top: -140px; left: -100px;
-    width: 420px; height: 420px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(235,138,30,0.35), transparent 70%);
-    filter: blur(70px);
-    z-index: 0;
-  }}
-  .page {{ position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 40px 36px 60px; }}
-  .header-panel {{
-    background: rgba(255, 252, 245, 0.82);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255,255,255,0.6);
-    border-radius: 16px;
-    padding: 26px 30px;
-    margin-bottom: 30px;
-    box-shadow: 0 6px 16px rgba(26,21,18,0.09);
-  }}
-  .brand-row {{ display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }}
-  h1 {{
-    font-family: "Fraunces", Georgia, serif;
-    font-weight: 700;
-    font-size: 30px;
-    margin: 0;
-    letter-spacing: -0.01em;
-  }}
-  p {{ color: var(--slate-soft); margin: 6px 0 0; font-size: 15px; }}
-  .grid {{
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 20px;
-  }}
-  .qr-card {{
-    background: white;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    overflow: hidden;
-    text-align: center;
-    box-shadow: 0 6px 16px rgba(26,21,18,0.10);
-    transition: transform 0.15s ease;
-  }}
-  .qr-card-accent {{ height: 5px; background: linear-gradient(90deg, var(--marigold), var(--teal)); }}
-  .qr-card img {{ width: 78%; height: auto; display: block; margin: 18px auto 8px; }}
-  .qr-label {{
-    font-family: "Fraunces", Georgia, serif;
-    font-weight: 600;
-    font-size: 19px;
-    padding: 6px 0 18px;
-  }}
-  @media print {{
-    body::before, .scene-glow {{ display: none; }}
-    body {{ background: white; }}
-    .header-panel {{ background: white; box-shadow: none; border: none; backdrop-filter: none; }}
-    .qr-card {{ box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }}
-    p {{ display: none; }}
-  }}
+  :root {{ --indigo:#1D3264; --cotton:#F6F1E7; --palm:#D8784F; --ink:#292B30; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; font-family:"Bricolage Grotesque",system-ui,sans-serif; background:var(--cotton); color:var(--ink); }}
+  header {{ background:var(--indigo) url("/static/images/adire.svg"); background-size:120px; color:#fff; padding:40px 36px; }}
+  header h1 {{ margin:0; font-size:44px; font-weight:800; font-stretch:80%; letter-spacing:-0.02em; }}
+  header p {{ margin:8px 0 0; max-width:60ch; opacity:.85; }}
+  .actions {{ margin-top:18px; display:flex; gap:10px; flex-wrap:wrap; }}
+  .actions a, .actions button {{ font:inherit; font-weight:600; border:0; border-radius:999px; padding:10px 18px; background:var(--palm); color:var(--ink); text-decoration:none; cursor:pointer; }}
+  .actions a {{ background:rgba(255,255,255,.14); color:#fff; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:20px; padding:32px 36px 60px; max-width:1200px; margin:0 auto; }}
+  .qr-card {{ margin:0; background:#fff; border-radius:18px; overflow:hidden; text-align:center; break-inside:avoid; border:1px solid rgba(41,43,48,.12); }}
+  .qr-band {{ height:18px; background:var(--indigo) url("/static/images/adire.svg"); background-size:60px; }}
+  .qr-card img {{ width:78%; display:block; margin:16px auto 4px; }}
+  figcaption {{ display:flex; align-items:baseline; justify-content:center; gap:8px; }}
+  figcaption span {{ font-size:15px; }}
+  figcaption strong {{ font-size:40px; font-weight:800; font-stretch:75%; color:var(--indigo); }}
+  .qr-card p {{ font-size:12px; margin:2px 18px 18px; color:#5A5C63; }}
+  @media print {{ header, .actions {{ display:none; }} body {{ background:#fff; }} .grid {{ padding:0; }} .qr-card {{ border:1px solid #bbb; }} }}
 </style></head>
 <body>
-  <div class="scene-glow"></div>
-  <div class="page">
-    <div class="header-panel">
-      <div class="brand-row">
-        <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="16" cy="20" r="10" fill="#F6F0E4" stroke="#1A1512" stroke-width="1.8"/>
-          <path d="M10.5 11c0 1.9 1.4 2.5 1.4 4.4 0 1.1-.7 1.7-.7 1.7" stroke="#EB8A1E" stroke-width="2.1" stroke-linecap="round"/>
-          <path d="M16 9c0 2.1 1.5 2.8 1.5 5 0 1.2-.8 1.9-.8 1.9" stroke="#EB8A1E" stroke-width="2.1" stroke-linecap="round"/>
-          <path d="M21.5 11c0 1.9-1.4 2.5-1.4 4.4 0 1.1.7 1.7.7 1.7" stroke="#EB8A1E" stroke-width="2.1" stroke-linecap="round"/>
-        </svg>
-        <h1>Chowly &mdash; Table QR Codes</h1>
-      </div>
-      <p>Print this page and place one card per table. Scanning a code opens the ordering page with that table already filled in.</p>
-    </div>
-    <div class="grid">{cards}</div>
-  </div>
+  <header>
+    <h1>Table QR codes</h1>
+    <p>Print this page and put one card on each table. Scanning a code opens the menu with that table already filled in.</p>
+    <div class="actions"><button onclick="window.print()">Print cards</button><a href="/qr?count={min(count + 6, 60)}">Add 6 more tables</a><a href="/">Back to Chowly</a></div>
+  </header>
+  <div class="grid">{cards}</div>
+</body></html>"""
+
+
+SIGN_IN_FIRST_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff sign-in required, Chowly</title>
+<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 24px;line-height:1.5;color:#1C2036}a{color:#1D3264;font-weight:600}</style>
+</head><body>
+<h1>Staff sign-in required</h1>
+<p>The table QR sheet is for restaurant staff. <a href="/#manager">Sign in on the Manager view</a>, then open Table QR codes from there.</p>
 </body></html>"""
 
 
