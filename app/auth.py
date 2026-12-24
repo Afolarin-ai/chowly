@@ -67,7 +67,8 @@ def token_is_valid(token: str | None, now: float | None = None) -> bool:
         return False
     if expires < (now if now is not None else time.time()):
         return False
-    return hmac.compare_digest(signature, _sign(expires))
+    # Compare bytes: compare_digest refuses non-ASCII str, and a cookie can carry any byte.
+    return hmac.compare_digest(signature.encode(), _sign(expires).encode())
 
 
 def is_staff(request: Request) -> bool:

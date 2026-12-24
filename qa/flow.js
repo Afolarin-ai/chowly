@@ -8,7 +8,7 @@
 // a fresh demo server (qa/serve-demo.sh): it expects the seeded menu and staff.
 const fs = require('fs');
 const { chromium } = require('playwright');
-const { appUrl, arg, STAFF_PASSWORD, watchErrors } = require('./lib');
+const { BASE, appUrl, arg, STAFF_PASSWORD, watchErrors } = require('./lib');
 
 const shots = arg('shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -49,6 +49,11 @@ const snap = async (page, name) => { if (shots) await page.screenshot({ path: `$
   const orderTitle = await guest.textContent('#my-orders .ticket-title');
   const orderId = orderTitle.match(/\d+/)[0];
   step(`placed ${orderTitle.trim()}; eta: ${(await guest.textContent('#my-orders .eta')).trim()}`);
+  const stranger = await browser.newContext();
+  const peek = await stranger.request.get(`${BASE}/api/orders/${orderId}`);
+  check(peek.status() === 404, `another phone could open order ${orderId}: ${peek.status()}`);
+  await stranger.close();
+  step(`another phone gets 404 for order ${orderId} without its token`);
   await guest.click('[data-action=service][data-kind=water]');
   await guest.waitForSelector('.service-btn.is-pending');
   step('water requested');

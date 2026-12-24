@@ -24,6 +24,11 @@ def client():
     return c
 
 
+def tokens_header(*orders):
+    """The header a guest's phone sends to prove it placed these orders."""
+    return {"X-Order-Tokens": ",".join(f"{o['id']}.{o['guest_token']}" for o in orders)}
+
+
 @pytest.fixture
 def guest():
     """A diner's phone: never signs in, starts with no cookies."""

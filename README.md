@@ -56,7 +56,7 @@ chowly/
 │           ├── adire.svg # the generated adire pattern tile
 │           ├── food/     # dish photography, one file per menu item
 │           └── bg/       # v1 background photos (no longer used by the UI)
-├── tests/                # pytest suite for the API (75 tests, incl. staff sign-in)
+├── tests/                # pytest suite for the API (84 tests, incl. staff sign-in and order tokens)
 ├── requirements.txt
 ├── requirements-dev.txt  # pytest + httpx, for running the tests
 ├── pytest.ini
@@ -694,8 +694,8 @@ checks that cookie and answers **401** without it.
 | Open to guests (no sign-in) | Staff only |
 |---|---|
 | The page itself, `GET /api/menu`, `GET /api/recommendations` | `POST /api/menu`, `PATCH /api/menu/{id}`, `POST /api/menu/{id}/toggle-availability` |
-| `POST /api/orders`, `GET /api/orders/{id}`, `GET /api/orders?ids=...` (your own orders) | `GET /api/orders` with no `ids` (every order) |
-| `POST /api/orders/{id}/cancel`, `/pay`, `/rating`, `/complaint` | `POST /api/orders/{id}/assign`, `/items/{item}/prepare`, `/serve` |
+| `POST /api/orders`; with the order's token: `GET /api/orders/{id}`, `GET /api/orders?ids=...` | `GET /api/orders` with no `ids` (every order) |
+| With the order's token: `POST /api/orders/{id}/cancel`, `/pay`, `/rating`, `/complaint` | `POST /api/orders/{id}/assign`, `/items/{item}/prepare`, `/serve` |
 | `POST /api/service-requests`, `GET /api/service-requests?table_number=N` | `GET /api/service-requests` for every table, `/acknowledge`, `/resolve` |
 | `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout` | `POST /api/complaints/{id}/resolve` |
 | | `GET /api/staff`, `/api/stats/today`, `/api/analytics`, `/api/orders/export.csv` |
@@ -707,17 +707,35 @@ fails if a new route is added without a decision.
 Payment stays open to guests, because paying from your phone is part of
 the guest flow. Staff use the same route from Floor.
 
+### Order tokens
+Order numbers count up (1, 2, 3, ...), so a guest route can't trust an
+order id on its own: anyone could guess one. When a guest places an order,
+the response carries a random `guest_token`, and only that response ever
+does. The phone keeps it in local storage and sends it on every request
+as `X-Order-Tokens: 12.<token>,15.<token>` (order id, a dot, the token).
+
+- Viewing, cancelling, paying for, rating or complaining about an order
+  needs its token. Without it the answer is **404**, as if the order
+  didn't exist, so guessing ids doesn't even confirm one is there.
+- `GET /api/orders?ids=...` returns only the orders whose tokens were sent.
+- Signed-in staff need no token: Floor pays and cancels for any table.
+- Orders placed before tokens existed have none, so only staff can act on
+  them. A phone holding such an order stops showing it after the upgrade;
+  ask a waiter to take payment from Floor. On startup `app/migrate.py`
+  adds the new `orders.guest_token` column to an existing database.
+- Guests are never sent a customer's phone number.
+
 ### Known limits
 - One shared staff password, no individual accounts: the app can't tell
   which staff member signed in (the waiter still picks who they are on
   Floor). There's no limit on sign-in attempts yet, which is why the
   password should be a long passphrase.
-- Guest routes take an order id or table number with no proof that it's
-  yours. Order ids are sequential, so someone could look up, pay for or
-  complain about another table's order by guessing its id. Guests are
-  never sent a customer's phone number, so guessing ids doesn't reveal
-  contact details, but names and order contents are still visible. A
-  random per-order token would close that.
+- Service requests are per table, not per order, so anyone can see or
+  add the open requests for a table number (which kind, and the waiter's
+  first name). Nothing private is in them.
+- An order token lives only on the phone that placed the order. Clearing
+  the browser's storage, or switching phones, loses access to that order
+  from the guest view; staff can still settle it from Floor.
 - Payments are pretend.
 - The UI no longer uses the two background photos in `images/bg/`. They
   are kept in the repo in case you want them back.

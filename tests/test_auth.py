@@ -6,7 +6,7 @@ from fastapi.routing import APIRoute
 
 from app import auth
 from app.main import app
-from conftest import STAFF_PASSWORD
+from conftest import STAFF_PASSWORD, tokens_header
 
 # Every route, by (method, path), sorted into who may call it. Paths are the
 # route templates, so a new route that isn't listed here fails
@@ -185,6 +185,7 @@ def test_guest_flow_works_without_signing_in(guest, client):
     assert res.status_code == 200, res.text
     order = res.json()
     oid = order["id"]
+    guest.headers.update(tokens_header(order))  # the phone keeps the token
 
     # ask for service and track it, and track the order
     assert guest.post("/api/service-requests", json={"table_number": 11, "kind": "water"}).status_code == 200
@@ -210,7 +211,7 @@ def test_guest_flow_works_without_signing_in(guest, client):
 
 def test_guest_can_cancel_without_signing_in(guest, place_order):
     order = place_order()
-    res = guest.post(f"/api/orders/{order['id']}/cancel")
+    res = guest.post(f"/api/orders/{order['id']}/cancel", headers=tokens_header(order))
     assert res.status_code == 200 and res.json()["status"] == "cancelled"
 
 
@@ -227,6 +228,7 @@ def test_guests_never_see_customer_phone_numbers(guest, client):
         "items": [{"menu_item_id": 1, "quantity": 1}],
     })
     oid = res.json()["id"]
+    guest.headers.update(tokens_header(res.json()))
     assert res.json()["customer"]["phone_number"] is None
     assert guest.get(f"/api/orders/{oid}").json()["customer"]["phone_number"] is None
     assert guest.get(f"/api/orders?ids={oid}").json()[0]["customer"]["phone_number"] is None
@@ -235,3 +237,77 @@ def test_guests_never_see_customer_phone_numbers(guest, client):
     # staff still see it
     assert client.get(f"/api/orders/{oid}").json()["customer"]["phone_number"] == "08012345678"
     assert client.get(f"/api/orders?ids={oid}").json()[0]["customer"]["phone_number"] == "08012345678"
+
+
+# ---------- per-order tokens: knowing an order id isn't enough ----------
+GUEST_ORDER_CALLS = [
+    ("GET", "/api/orders/{id}", None),
+    ("POST", "/api/orders/{id}/cancel", None),
+    ("POST", "/api/orders/{id}/pay", {"payment_method": "card"}),
+    ("POST", "/api/orders/{id}/rating", {"rating_value": 1}),
+    ("POST", "/api/orders/{id}/complaint", {"description": "Not mine"}),
+]
+
+
+def test_only_placing_an_order_returns_its_token(guest, client, place_order):
+    order = place_order()
+    assert len(order["guest_token"]) >= 24
+    assert "guest_token" not in client.get(f"/api/orders/{order['id']}").json()
+    assert "guest_token" not in client.get("/api/orders").json()[0]
+    got = guest.get(f"/api/orders?ids={order['id']}", headers=tokens_header(order)).json()
+    assert "guest_token" not in got[0]
+    assert "guest_token" not in client.get("/api/orders/export.csv?days=1").text.splitlines()[0]
+
+
+@pytest.mark.parametrize("method,path,body", GUEST_ORDER_CALLS)
+def test_guest_order_routes_need_the_token(guest, place_order, serve_order, method, path, body):
+    placed = place_order()
+    order = serve_order(placed)  # served, so pay and rate would otherwise succeed
+    other = place_order()
+    url = path.format(id=order["id"])
+    for headers in [
+        {},                                                         # no token
+        {"X-Order-Tokens": f"{order['id']}.not-the-token"},        # wrong token
+        {"X-Order-Tokens": f"{order['id']}.{other['guest_token']}"},  # another order's token
+        tokens_header(other),                                        # a token for a different order
+        {"X-Order-Tokens": "garbage,,..,abc.def"},                   # malformed
+    ]:
+        res = guest.request(method, url, json=body, headers=headers)
+        assert res.status_code == 404, (headers, res.text)
+    # nothing changed
+    assert guest.get(f"/api/orders/{order['id']}", headers=tokens_header(placed)).json()["status"] == "served"
+
+
+def test_list_returns_only_orders_whose_tokens_were_sent(guest, place_order):
+    a, b, c = place_order(), place_order(), place_order()
+    ids = f"{a['id']},{b['id']},{c['id']}"
+    assert guest.get(f"/api/orders?ids={ids}").json() == []
+    got = guest.get(f"/api/orders?ids={ids}", headers=tokens_header(a, c)).json()
+    assert sorted(o["id"] for o in got) == sorted([a["id"], c["id"]])
+
+
+def test_staff_need_no_token(client, place_order):
+    order = place_order()
+    assert client.get(f"/api/orders/{order['id']}").status_code == 200
+    assert client.post(f"/api/orders/{order['id']}/cancel").status_code == 200
+
+
+def test_orders_from_before_tokens_are_staff_only(guest, client, place_order):
+    from app.database import SessionLocal
+    from app import models
+
+    order = place_order()
+    with SessionLocal() as db:
+        db.get(models.Order, order["id"]).guest_token = None
+        db.commit()
+    assert guest.get(f"/api/orders/{order['id']}", headers=tokens_header(order)).status_code == 404
+    assert guest.get(f"/api/orders/{order['id']}", headers={"X-Order-Tokens": f"{order['id']}."}).status_code == 404
+    assert client.get(f"/api/orders/{order['id']}").status_code == 200
+
+
+def test_non_ascii_tokens_are_refused_not_crashed(guest, place_order):
+    order = place_order()
+    weird = f"{order['id']}.caf\xe9".encode("latin-1")
+    assert guest.get(f"/api/orders/{order['id']}", headers={"X-Order-Tokens": weird}).status_code == 404
+    cookie = f"{auth.COOKIE_NAME}=9999999999.caf\xe9".encode("latin-1")
+    assert guest.get("/api/orders", headers={"Cookie": cookie}).status_code == 401

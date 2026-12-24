@@ -38,6 +38,12 @@ function legacyString(key) {
 const ROLES = ["guest", "floor", "manager"];
 const STAFF_ROLES = ["floor", "manager"];
 
+// Each order this phone placed comes with a secret token, and guest calls about
+// an order must send it. Orders saved before tokens existed can't be loaded any
+// more, so forget those.
+const savedOrderTokens = store.get("order_tokens", {});
+const savedOrderIds = store.get("my_orders", []).filter((id) => savedOrderTokens[id]);
+
 const state = {
   role: ROLES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "guest",
   menu: [],
@@ -51,7 +57,8 @@ const state = {
   tableNumber: legacyString("table"),
   customerName: legacyString("customer_name"),
   cart: store.get("cart", {}),            // menu_item_id -> { qty, notes }
-  myOrderIds: store.get("my_orders", []),
+  myOrderIds: savedOrderIds,
+  myOrderTokens: savedOrderTokens,          // order id -> guest token
   myOrders: [],
   myRequests: [],
   filter: { category: "all", query: "", tags: [] },
@@ -86,11 +93,19 @@ const tipEl = document.getElementById("chart-tip");
 // ---------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------
+// "12.token,15.token": proves to the server which orders this phone placed.
+function orderTokensHeader() {
+  return state.myOrderIds
+    .slice(-50)
+    .map((id) => `${id}.${state.myOrderTokens[id]}`)
+    .join(",");
+}
+
 async function api(path, opts = {}) {
-  const res = await fetch(`/api${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...opts,
-  });
+  const headers = { "Content-Type": "application/json" };
+  const tokens = orderTokensHeader();
+  if (tokens) headers["X-Order-Tokens"] = tokens;
+  const res = await fetch(`/api${path}`, { headers, ...opts });
   if (res.status === 401 && state.isStaff && !path.startsWith("/auth/")) {
     // The staff session ended (expired, or the password was changed).
     setSignedIn(false);
@@ -778,7 +793,11 @@ async function placeOrder() {
     state.cart = {};
     saveCart();
     state.myOrderIds.push(order.id);
+    state.myOrderTokens[order.id] = order.guest_token;
+    // keep the 50 most recent, the most the server looks at
+    for (const old of state.myOrderIds.splice(0, Math.max(0, state.myOrderIds.length - 50))) delete state.myOrderTokens[old];
     store.set("my_orders", state.myOrderIds);
+    store.set("order_tokens", state.myOrderTokens);
     state.myOrders.unshift(order);
     state.drawerOpen = false;
     renderGuest();

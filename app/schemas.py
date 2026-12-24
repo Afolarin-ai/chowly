@@ -196,6 +196,12 @@ class OrderOut(BaseModel):
         from_attributes = True
 
 
+class OrderCreatedOut(OrderOut):
+    """Only the response to placing an order carries its guest token. The
+    guest's phone keeps it and sends it back on every guest call."""
+    guest_token: str
+
+
 class AssignWaiter(BaseModel):
     waiter_id: int
 

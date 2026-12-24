@@ -183,6 +183,10 @@ class Order(Base):
     order_time = Column(DateTime, default=datetime.utcnow)
     status = Column(Enum(OrderStatus), nullable=False, default=OrderStatus.placed)
     actual_completion_time = Column(DateTime, nullable=True)
+    # A random secret given only to the phone that placed the order. Guest
+    # routes need it, so knowing (or guessing) an order id isn't enough.
+    # NULL for orders placed before tokens existed: only staff can act on those.
+    guest_token = Column(String(64), nullable=True)
 
     customer = relationship("Customer", back_populates="orders")
     waiter = relationship("Waiter")
