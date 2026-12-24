@@ -1109,12 +1109,13 @@ function dishEditorHtml(m) {
               </div></div>`
           : ""
       }
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="field-pair">
         <label class="field"><span class="field-label">Price in naira</span>
           <input class="input num" type="number" min="1" step="50" data-dish="price" value="${esc(d.price)}"></label>
         <label class="field"><span class="field-label">Usual prep time, minutes</span>
           <input class="input num" type="number" min="1" max="180" data-dish="prep_time_minutes" value="${esc(d.prep_time_minutes)}"></label>
       </div>
+      ${isNew ? "" : `<p class="field-hint" style="margin:-8px 0 0">Guests see changes on their phones within a few seconds.</p>`}
       <label class="field"><span class="field-label">Description guests see</span>
         <textarea class="textarea" rows="2" maxlength="240" data-dish="description">${esc(d.description)}</textarea></label>
       <div class="field"><span class="field-label">Labels</span>
@@ -1634,20 +1635,20 @@ function learnedHtml(m) {
 }
 
 function menuEditorHtml() {
-  return `<div class="table-wrap"><table class="data-table menu-editor">
-    <thead><tr><th>Dish</th><th>From</th><th class="num-col">Price</th><th class="num-col">Prep</th><th class="num-col">Sold, 30 days</th><th>Labels</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
-    <tbody>${state.menu
+  return `<div class="table-wrap"><table class="data-table menu-editor" role="table" aria-label="Menu">
+    <thead role="rowgroup"><tr role="row"><th role="columnheader">Dish</th><th role="columnheader">From</th><th role="columnheader" class="num-col">Price</th><th role="columnheader" class="num-col">Prep</th><th role="columnheader" class="num-col">Sold, 30 days</th><th role="columnheader">Labels</th><th role="columnheader">Status</th><th role="columnheader"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody role="rowgroup">${state.menu
       .map((m) => {
         const out = m.availability_status === "sold_out";
-        return `<tr class="${out ? "is-out" : ""}">
-          <td><div class="dish-cell">${photoHtml(m, "cart-thumb")}<span>${esc(m.item_name)}</span></div></td>
-          <td>${m.item_type === "food" ? "Kitchen" : "Bar"}</td>
-          <td class="num-col">${money(m.price)}</td>
-          <td class="num-col">${m.prep_time_minutes} min${learnedHtml(m)}</td>
-          <td class="num-col">${m.orders_30d}</td>
-          <td><div class="dish-tags">${tagsHtml(m, false) || '<span class="order-hint">None</span>'}</div></td>
-          <td><button type="button" class="btn btn-quiet btn-small" data-action="toggle-avail" data-id="${m.id}" aria-label="${out ? `Put ${esc(m.item_name)} back on` : `Mark ${esc(m.item_name)} sold out`}">${out ? "Sold out" : "On the menu"}</button></td>
-          <td><button type="button" class="btn btn-quiet btn-small" data-action="dish-edit" data-id="${m.id}">${ICON.edit}Edit</button></td>
+        return `<tr role="row" class="${out ? "is-out" : ""}">
+          <td role="cell" class="cell-dish"><div class="dish-cell">${photoHtml(m, "cart-thumb")}<span>${esc(m.item_name)}</span></div></td>
+          <td role="cell" data-label="From">${m.item_type === "food" ? "Kitchen" : "Bar"}</td>
+          <td role="cell" class="num-col" data-label="Price">${money(m.price)}</td>
+          <td role="cell" class="num-col" data-label="Prep">${m.prep_time_minutes} min${learnedHtml(m)}</td>
+          <td role="cell" class="num-col" data-label="Sold, 30 days">${m.orders_30d}</td>
+          <td role="cell" class="cell-tags"><div class="dish-tags">${tagsHtml(m, false) || '<span class="order-hint">None</span>'}</div></td>
+          <td role="cell" class="cell-status"><button type="button" class="btn btn-quiet btn-small" data-action="toggle-avail" data-id="${m.id}" aria-label="${out ? `Put ${esc(m.item_name)} back on` : `Mark ${esc(m.item_name)} sold out`}">${out ? "Sold out" : "On the menu"}</button></td>
+          <td role="cell" class="cell-edit"><button type="button" class="btn btn-quiet btn-small" data-action="dish-edit" data-id="${m.id}">${ICON.edit}Edit</button></td>
         </tr>`;
       })
       .join("")}</tbody>

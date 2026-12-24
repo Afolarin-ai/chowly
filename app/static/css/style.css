@@ -906,14 +906,15 @@ img { max-width: 100%; display: block; }
 }
 .ticket-stub strong { font-size: var(--fs-title); font-weight: 800; font-stretch: var(--stretch-headline); line-height: 1; font-variant-numeric: tabular-nums; }
 
-.ticket--placed { --accent: var(--palm); }
-.ticket--assigned { --accent: var(--indigo-soft); }
+/* Status lives on the stub: ochre new, indigo cooking, green served,
+   stone when it's done with. "Running late" is brick text, never a stub. */
+.ticket--placed { --accent: var(--gold); }
+.ticket--assigned { --accent: var(--indigo); }
 .ticket--served { --accent: var(--color-success-fill); }
 .ticket--paid { --accent: var(--color-neutral-fill); }
 .ticket--cancelled { --accent: var(--color-neutral-fill); }
-/* the clay stub carries charcoal text, like the buttons */
-.ticket--placed .ticket-stub { color: var(--on-palm); }
-.ticket--placed .ticket-stub small { color: var(--on-palm); }
+/* the ochre stub carries charcoal text (7.30:1) */
+.ticket--placed .ticket-stub { color: var(--color-on-accent); }
 
 .ticket-main { padding: var(--s-4) var(--s-4) var(--s-4); min-width: 0; display: grid; gap: var(--s-3); }
 
@@ -937,7 +938,7 @@ img { max-width: 100%; display: block; }
   border: 1px solid var(--line);
   white-space: nowrap;
 }
-.status-pill--placed { background: var(--palm-wash); color: var(--palm-ink); border-color: transparent; }
+.status-pill--placed { background: var(--color-accent-wash); color: var(--gold-ink); border-color: transparent; }
 .status-pill--assigned { background: var(--color-info-wash); color: var(--color-info); border-color: transparent; }
 .status-pill--served { background: var(--leaf-wash); color: var(--leaf); border-color: transparent; }
 .status-pill--late { background: var(--zobo-wash); color: var(--zobo); border-color: transparent; }
@@ -1031,13 +1032,17 @@ img { max-width: 100%; display: block; }
   height: var(--target);
   border: 0;
   background: transparent;
-  color: var(--line-strong);
+  color: var(--ink-faint);
   display: grid;
   place-items: center;
   border-radius: var(--r-control);
 }
 .star svg { width: 28px; height: 28px; }
-.star.is-on { color: var(--gold); }
+/* empty stars are outlines (4.6:1); chosen ones fill with ochre inside a
+   dark ochre edge (6.2:1), so the choice never rests on the pale fill alone */
+.star svg path { fill: transparent; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.star.is-on { color: var(--gold-ink); }
+.star.is-on svg path { fill: var(--gold); }
 
 .feedback-toggle {
   padding: 0;
@@ -1142,11 +1147,11 @@ img { max-width: 100%; display: block; }
   padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
   border-radius: var(--r-m);
   background: var(--paper);
-  border-left: 5px solid var(--palm);
+  border-left: 5px solid var(--gold);
   box-shadow: var(--shadow-card);
 }
-.alert.is-acknowledged { border-left-color: var(--indigo-soft); }
-.alert svg { width: 22px; height: 22px; color: var(--palm-ink); flex: none; }
+.alert.is-acknowledged { border-left-color: var(--indigo); }
+.alert svg { width: 22px; height: 22px; color: var(--gold-ink); flex: none; }
 .alert.is-acknowledged svg { color: var(--chart-mark); }
 .alert-text { line-height: 1.25; }
 .alert-text strong { display: block; }
@@ -1416,10 +1421,48 @@ img { max-width: 100%; display: block; }
 .menu-editor .col-tags { min-width: 170px; }
 .menu-editor .dish-cell { display: flex; align-items: center; gap: var(--s-2); min-width: 200px; }
 .menu-editor .dish-cell .cart-thumb { width: 40px; height: 40px; }
-.menu-editor tr.is-dirty td { background: var(--palm-wash); }
 .learned { display: block; font-size: var(--fs-label); color: var(--ink-faint); }
 .learned.is-slow { color: var(--zobo); font-weight: 600; }
 .menu-editor tr.is-out .dish-cell span { text-decoration: line-through; color: var(--ink-faint); }
+
+/* Below 960px the eight columns don't fit, so each dish becomes a small
+   card: name, then four facts in a row, labels, and the two buttons. */
+@media (max-width: 960px) {
+  .menu-editor, .menu-editor tbody { display: block; }
+  .menu-editor thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .menu-editor tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s-2) var(--s-3);
+    padding: var(--s-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .menu-editor tr:last-child { border-bottom: 0; }
+  .menu-editor td { padding: 0; border: 0; }
+  .menu-editor td.num-col { text-align: left; }
+  .menu-editor td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--fs-label);
+    color: var(--ink-faint);
+  }
+  .menu-editor .cell-dish, .menu-editor .cell-tags { grid-column: 1 / -1; }
+  .menu-editor .cell-status, .menu-editor .cell-edit { grid-column: span 2; }
+  .menu-editor .cell-status .btn, .menu-editor .cell-edit .btn { width: 100%; }
+  .menu-editor .dish-cell { min-width: 0; font-weight: 650; }
+}
+@media (min-width: 641px) and (max-width: 960px) {
+  /* tablets: name and the two buttons share the first row */
+  .menu-editor .cell-dish { grid-column: span 2; }
+  .menu-editor .cell-status, .menu-editor .cell-edit { grid-column: span 1; grid-row: 1; }
+  .menu-editor .cell-status { grid-column: 3; }
+  .menu-editor .cell-edit { grid-column: 4; }
+}
+@media (max-width: 480px) {
+  /* phones: the four facts go two by two */
+  .menu-editor tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu-editor .cell-status, .menu-editor .cell-edit { grid-column: span 1; }
+}
 
 .add-dish {
   display: grid;
@@ -1484,6 +1527,11 @@ img { max-width: 100%; display: block; }
   background: var(--paper);
 }
 .modal-wrap { position: relative; }
+/* a long title never runs under the close button */
+.modal-content > .modal-body:first-child > .modal-title:first-child { padding-right: var(--s-7); }
+
+.field-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3); }
+.field-hint { font-size: var(--fs-small); color: var(--ink-soft); }
 
 .bill-lines { display: grid; gap: var(--s-1); font-size: var(--fs-body); }
 .bill-lines div { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
@@ -1642,6 +1690,7 @@ img { max-width: 100%; display: block; }
 }
 
 @media (max-width: 400px) {
+  .field-pair { grid-template-columns: minmax(0, 1fr); }
   .role-btn { padding: var(--s-2) var(--s-2); font-size: var(--fs-label); }
   .brand-mark { display: none; }
 }
